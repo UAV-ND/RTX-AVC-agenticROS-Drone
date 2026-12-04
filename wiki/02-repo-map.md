@@ -16,15 +16,15 @@ Synapse is only used to let an AI agent start/abort missions and read status.
 |---|---|
 | `ros2_ws/src/uav_vio/` | VIO → Cube: `vio_mavros_bridge` (camera→body mount, gating), `fc_status` (read-only monitor), `fc_link.launch.py`, `bridge_replay_check`. Config `config/vio_bridge.yaml`. [03](03-vio-pipeline.md) |
 | `ros2_ws/src/uav_gnc/` | `FcCommander`, the **only** code that commands the Cube (mode, arm, takeoff, setpoints, speed, EKF source), clamped by `limits.py`. `guidance.py` = PID / path helpers |
-| `ros2_ws/src/uav_mission/` | Mission state machine. `uav_mission/mission_core.py` (pure Python, unit-tested), `mission_node.py` (ROS wrapper), `rc_trigger_*` (ch6 start/abort), `fake_die.py` |
-| `ros2_ws/src/uav_mission/config/` | Mission files: `mission.yaml` (defaults), `square_3m_vio.yaml`, `square_10m_fast_vio.yaml`, `flight_test_vio.yaml` (older hover/square/sweep test) |
+| `ros2_ws/src/uav_mission/` | Mission state machine. `uav_mission/mission_core.py` (pure Python, unit-tested), `mission_node.py` (ROS wrapper), `rc_trigger_*` (ch6 start/abort), `die_detector.py` + `die_geometry.py` (Arducam + YOLO → `/uav/die/target`), `fake_die.py` (SITL stand-in) |
+| `ros2_ws/src/uav_mission/config/` | Mission files: `mission.yaml` (defaults), `square_3m_vio.yaml`, `square_10m_fast_vio.yaml`, `sweep_center_vio.yaml` (MVP 2), `flight_test_vio.yaml` (older hover/square/sweep test) |
 | `ros2_ws/src/uav_mission/systemd/` | Boot services, start scripts, `check_*.sh` health checks, `install_services.sh`, `select_mission.sh`, `uav_env.sh`. [05](05-boot-services-and-checks.md) |
 | `ros2_ws/src/uav_mission/sitl/` | Simulator kit: `sitl_gps_denied.parm`, `rc.py` (fake transmitter), `rec.py`, README. [06](06-simulation.md) |
 | `ros2_ws/src/uav_mission/test/`, `uav_gnc/test/`, `uav_vio/test/` | Unit tests (pytest, no ROS graph needed) |
 | `packages/ros-camera/src/vio/` | VIO bring-up tools and Cube settings: `cube_gps_denied.parm`, `cube_known_good_2026-11-09.parm`, `check_cube_params.py`, `rs_check.py`, `vio_triage.py`, IMU tools, `REPORT_2026-11-06_vio_to_flight_controller.md`, an older `CLAUDE.md` (OpenVINS era, partly outdated) |
 | `packages/synapse-drone-claude-code/` | **Drone MCP tools for AI agents** (`drone_takeoff`, `drone_navigate`, `drone_search`, `drone_detect_dice`, `drone_abort`, `drone_get_status`, ...). On `main` only (PR #2). Not wired to `uav_mission` yet; see [12](12-open-items.md) |
 | `packages/object-detection/` | Dice detection (YOLO, 4 colours): `detect.py`, `train.py`, `MANUAL.md` |
-| `die_tracking/` | Teammates' die-tracking / height code (on `main` via PR #6; not on `mvp-mission`) |
+| `die_tracking/` | Teammates' die-tracking / height code (on `main` via PR #6). Standalone script (`track_dice.py`, its own MAVLink control); the mission uses only its model `models/dice_v3.pt` and height formula, through `die_detector` |
 | `mvp/` | MVP mission and architecture diagrams (v3 = ArduPilot version) |
 | `orin_setup/bluetooth_ssh/` | SSH over Bluetooth PAN (written, not yet installed) |
 | `wiki/` | This wiki |
@@ -43,4 +43,5 @@ Synapse is only used to let an AI agent start/abort missions and read status.
 ## Branches
 
 - `main`: what's merged. `mvp-mission`: the drone software branch, PR'd into `main` feature by feature.
-- Teammates' branches: `dice-tracking-sim` (PR #9), `drone-tools` (PR #3), `kwebb7/Drone-height` (merged #6).
+- `mvp-2-sweep-and-center`: MVP 2 (sweep the field, centre on the die, hover, RTL).
+- Teammates' branches: `dice-tracking-sim` (PR #9 closed unmerged 2026-12-03: its dice work was already on `main` via #6), `drone-tools` (PR #3), `kwebb7/Drone-height` (merged #6).

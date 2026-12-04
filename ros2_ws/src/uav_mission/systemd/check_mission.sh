@@ -1,7 +1,8 @@
 #!/bin/bash
 # Check the mission service (read-only).   bash check_mission.sh
 # PASS = the mission node is up, IDLE, and would accept a start right now (no preflight problems),
-# and the RC trigger sees ch6 LOW (ready for LOW -> HIGH).
+# and the RC trigger sees ch6 LOW (ready for LOW -> HIGH). Sweep missions: also the die detector
+# (camera open, model loaded, frames being processed).
 source "$(dirname "$(readlink -f "$0")")/uav_env.sh" >/dev/null
 if [ -f /etc/systemd/system/uav-mission.service ]; then
     echo "uav-mission.service: $(systemctl is-active uav-mission.service), boot start $(systemctl is-enabled uav-mission.service)"
@@ -9,15 +10,20 @@ else
     echo "uav-mission.service: not installed"
 fi
 echo "parameters: $UAV_MISSION_PARAMS"
+grep -qE '^\s*profile:\s*sweep' "$UAV_MISSION_PARAMS" && export CHECK_DIE=1
 python3 - <<'PY'
-import json, sys, time, rclpy
+import json, os, sys, time, rclpy
 from std_msgs.msg import String
 rclpy.init(); n = rclpy.create_node('check_mission')
 last = {}
 n.create_subscription(String, '/uav/mission/state', lambda m: last.__setitem__('m', m.data), 10)
 n.create_subscription(String, '/uav/rc_trigger/status', lambda m: last.__setitem__('rc', m.data), 10)
+want = {'m', 'rc'}
+if os.environ.get('CHECK_DIE'):
+    n.create_subscription(String, '/uav/die/status', lambda m: last.__setitem__('die', m.data), 10)
+    want.add('die')
 t0 = time.time()
-while time.time() - t0 < 4 and not ('m' in last and 'rc' in last):
+while time.time() - t0 < 4 and not want <= set(last):
     rclpy.spin_once(n, timeout_sec=0.2)
 fail = 0
 def check(ok, msg):
@@ -39,6 +45,16 @@ try:
 except Exception:
     pass
 check(rc is not None and 'ready' in str(rc), f"RC trigger: {rc}" if rc else 'no /uav/rc_trigger/status')
+if os.environ.get('CHECK_DIE'):
+    d = json.loads(last['die']) if 'die' in last else None
+    if d is None:
+        check(False, 'no /uav/die/status (die detector not running?)')
+    else:
+        check(d['ok'] and d['detect_hz'] > 0,
+              f"die detector: target {d['target']}, camera {d['camera_fps']} fps, YOLO {d['detect_hz']} Hz on {d['device']}"
+              if d['ok'] else f"die detector: {d['problem']}")
+        if d.get('last'):
+            print(f"        last die seen {d['last']['age_s']} s ago: {d['last']}")
 print('RESULT: MISSION READY (flip ch6 LOW -> HIGH to start)' if not fail else 'RESULT: MISSION NOT READY')
 sys.exit(1 if fail else 0)
 PY

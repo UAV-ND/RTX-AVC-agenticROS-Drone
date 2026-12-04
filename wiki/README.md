@@ -21,8 +21,8 @@ It is written for teammates **and for their AI coding agents**: point your agent
 | Outdoor flight on VIO incl. LOITER on VIO | done 2026-11-18, held ~0.2 m |
 | **Autonomous 3 m square on VIO** (started by RC switch) | **flown 2026-11-19/20: complete success**, corners within 7 cm, landed 3 cm from takeoff |
 | Fast autonomous 10 m square at 3 m (Cube default speed, ~3.8 m/s) | code + simulator done, PR #13; real flights next (1 → 2 m/s → default) |
-| Competition mission (transit, grid sweep, centre on die, return) | state machine written and unit-tested; not flown |
-| Dice detection (YOLO, 4 colours) | separate track, `packages/object-detection/`, PR #9 open |
+| **MVP 2: sweep a 7 × 7 m field, centre on the die, hover 30 s, RTL** | mission + die detector written, unit- and SITL-tested (`mvp-2-sweep-and-center`); detector not yet run on the Arducam; not flown |
+| Dice detection (YOLO, 4 colours) | model `dice_v3` on `main` (#6, #7); in the mission via `die_detector` (MVP 2) |
 
 ## Pages
 
@@ -76,4 +76,4 @@ These are team decisions. Don't work around them; ask the software lead if one b
 - VIO track earlier work: Preston.
 - Flight crew roles (pilot, Jetson operator, spotter, logger) are in [07 Flight operations](07-flight-operations.md).
 - Other teammates' tracks in this repo: dice detection / die tracking (`packages/object-detection/`,
-  `die_tracking/`, PR #9), mission-3 reroute helper (PR #3), drone height (merged PR #6).
+  `die_tracking/`), mission-3 reroute helper (PR #3), drone height (merged PR #6).

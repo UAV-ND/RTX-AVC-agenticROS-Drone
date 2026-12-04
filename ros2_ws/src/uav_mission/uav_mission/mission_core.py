@@ -23,6 +23,7 @@ Profiles (param `profile`), chosen after TAKEOFF:
 States (mvp/uav_simplified_mission_state_machine_v3.svg):
   IDLE -> PREFLIGHT -> TAKEOFF --3 m, stable 2 s--> TRANSIT --at search area--> SWEEP
   SWEEP --target seen 5 frames--> CENTER --centered 5 s--> LAND -> DONE
+          (center_end 'hover_rtl': CENTER --centered--> HOVER over the die center_hover_s --> RTL -> DONE)
   CENTER --target lost 2 s--> SWEEP (resumes where it left off)
   SWEEP --sweep done, no target--> RTL -> DONE
 Global rules for airborne states:
@@ -96,6 +97,8 @@ class Params:
     det_timeout_s: float = 0.3        # a detection older than this is not "seen now"
     center_tol: float = 0.15          # m (moving-average offset) counted as centered
     centered_s: float = 5.0           # "Centered for 5 s"
+    center_end: str = 'land'          # once centered: 'land' on the die | 'hover_rtl' (hold over it, then RTL)
+    center_hover_s: float = 30.0      # hover_rtl: how long to hold over the die before the RTL
     center_kp: float = 0.6
     center_ki: float = 0.05
     center_kd: float = 0.1
@@ -176,6 +179,8 @@ class Mission:
     center: Optional[CenterController] = None
     last_det_seq: int = 0
     t_centered: Optional[float] = None
+    hover_for: float = 0.0            # HOVER: how long, and what follows (LAND or RTL)
+    hover_then: str = LAND
     events: list = field(default_factory=list)
 
     # ---- operator interface -------------------------------------------------------------------
@@ -196,6 +201,8 @@ class Mission:
             probs.append(f'path_speed {p.path_speed} (must be > 0; 0 = Cube default only in waypoints mode)')
         if p.sweep_end not in ('rtl', 'return'):
             probs.append(f"unknown sweep_end {p.sweep_end!r} (use 'rtl' or 'return')")
+        if p.center_end not in ('land', 'hover_rtl'):
+            probs.append(f"unknown center_end {p.center_end!r} (use 'land' or 'hover_rtl')")
         if i.battery is not None and i.battery < p.min_start_battery:
             probs.append(f'battery {i.battery:.0%} < {p.min_start_battery:.0%}')
         if p.require_vio and not (i.vio_ok and i.source_set == VIO_SOURCE_SET):
@@ -291,9 +298,8 @@ class Mission:
             if i.now - self.t_stable >= p.stable_s:
                 why = f'at {p.takeoff_alt:.1f} m, stable {p.stable_s:.0f} s'
                 if p.profile == 'hover':
-                    self._go(HOVER, i.now, why)
-                    self.hold = (self.home[0], self.home[1], target, self.yaw_hold)
-                    return self._hover(i, dt)
+                    return self._to_hover(i, dt, (self.home[0], self.home[1], target, self.yaw_hold),
+                                          p.hover_s, LAND, why)
                 if p.profile == 'square':
                     pts = [(i.x, i.y, target)] + self._square_points(target)
                     if p.path_mode == 'waypoints':
@@ -317,8 +323,12 @@ class Mission:
         return []
 
     def _hover(self, i: Inputs, dt) -> list:
-        if i.now - self.t_state >= self.p.hover_s:
-            self._go(LAND, i.now, f'hover {self.p.hover_s:.0f} s done')
+        if i.now - self.t_state >= self.hover_for:
+            why = f'hover {self.hover_for:.0f} s done'
+            if self.hover_then == RTL:
+                self._go(RTL, i.now, why)
+                return self._rtl(i, dt)
+            self._go(LAND, i.now, why)
             return self._land(i, dt)
         return [Cmd('hold', self.hold)]
 
@@ -327,9 +337,8 @@ class Mission:
         if isinstance(self.follower, WaypointSequence):
             return self._path_waypoints(i, dt)
         if self.follower.done(pos):
-            self.hold = (*self.follower.pts[-1], self.yaw_hold)
-            self._go(HOVER, i.now, 'path done, back at start')
-            return self._hover(i, dt)
+            return self._to_hover(i, dt, (*self.follower.pts[-1], self.yaw_hold), self.p.hover_s, LAND,
+                                  'path done, back at start')
         return [self._carrot_cmd(pos, dt)]
 
     def _transit(self, i: Inputs, dt) -> list:
@@ -377,7 +386,14 @@ class Mission:
         if off is not None and math.hypot(*off) < p.center_tol:
             self.t_centered = self.t_centered if self.t_centered is not None else i.now
             if i.now - self.t_centered >= p.centered_s:
-                self._go(LAND, i.now, f'centered {p.centered_s:.0f} s (offset {math.hypot(*off):.2f} m)')
+                why = f'centered {p.centered_s:.0f} s (offset {math.hypot(*off):.2f} m)'
+                if p.center_end == 'hover_rtl':
+                    # hold a position target over where the die is (drone + measured offset)
+                    c, s = math.cos(i.yaw), math.sin(i.yaw)
+                    die = (i.x + c * off[0] - s * off[1], i.y + s * off[0] + c * off[1])
+                    return self._to_hover(i, dt, (*die, self.ground_z + p.takeoff_alt, self.yaw_hold),
+                                          p.center_hover_s, RTL, why)
+                self._go(LAND, i.now, why)
                 return self._land(i, dt)
         else:
             self.t_centered = None
@@ -410,6 +426,12 @@ class Mission:
         return [] if i.mode in ('RTL', 'LAND') else [Cmd('mode', ('RTL',))]
 
     # ---- helpers ------------------------------------------------------------------------------
+    def _to_hover(self, i: Inputs, dt, hold, seconds, then, why) -> list:
+        """Enter HOVER: hold `hold` (x, y, z, yaw) for `seconds`, then `then` (LAND or RTL)."""
+        self._go(HOVER, i.now, why)
+        self.hold, self.hover_for, self.hover_then = hold, seconds, then
+        return self._hover(i, dt)
+
     def _sweep_points(self):
         p = self.p
         body = sweep_path(p.area_x_min, p.area_x_max, p.area_y_min, p.area_y_max, p.lane_spacing,
@@ -437,9 +459,8 @@ class Mission:
         if t_in < p.path_settle_s:  # speed cap in place before moving
             return speed + [Cmd('hold', start)]
         if f.done(pos):
-            self.hold = (*f.pts[-1], self.yaw_hold)
-            self._go(HOVER, i.now, 'path done, back at start')
-            return self._hover(i, dt)
+            return self._to_hover(i, dt, (*f.pts[-1], self.yaw_hold), p.hover_s, LAND,
+                                  'path done, back at start')
         target = f.step(pos)
         return speed + [Cmd('hold', (*target, self.yaw_hold))]
 
