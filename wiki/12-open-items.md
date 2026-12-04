@@ -9,11 +9,10 @@ Update this list when something is done or found. Dates are when it was raised.
 | Item | Notes |
 |---|---|
 | Fly the fast 10 m square | Steps `path_speed` 1.0 → 2.0 → 0.0 (Cube default, ~3.8 m/s); check VIO logs between flights. Needs a ~16 × 16 m clear area. Checklist Part G |
-| Competition mission (transit, sweep, centre on die, return to the start square) | `profile: sweep` written and unit-tested, not SITL-flown with a detector; needs the real field size and the die detector publishing `/uav/die/target` |
+| MVP 2: sweep and center (`sweep_center_vio.yaml`) | Unit- and SITL-tested with `fake_die`. Next: install Ultralytics in `~/yolo_venv` ([04](04-missions.md#die-detector-die_detector-mvp-2)), plug in the Arducam and set `camera` to its `/dev/v4l/by-id/` path (the D435i also makes `/dev/video*`), measure `detect_hz` alongside cuVSLAM, check `image_top` props-off, then fly: hover over a die (detector only) → small sweep → full mission. The search area is 7 × 7 m centred on the takeoff spot (decision 2026-12-03: it takes off anywhere and searches around itself) |
 | Precise return to the 5 ft start square | VIO landed 3 cm from takeoff (EKF frame); ground truth not measured yet |
 | Decide how AI agents drive the drone | `packages/synapse-drone-claude-code` (PR #2) has tools like `drone_takeoff` / `drone_navigate`, but the 2026-11-07 decision is that agents only start/abort `uav_mission` and read status. Reconcile: map the tools onto `/uav/mission/start|abort` and `/uav/mission/state` |
-| Teammates' open PRs | #15 reverts #8 (drone height, `die_tracking/`); #9 dice centering (`dice-tracking-sim`); #3 mission-3 reroute helper (`drone-tools`). Update the wiki when they merge |
-| Integrate dice detection with the mission | `packages/object-detection/`, PR #9 (`dice-tracking-sim`) |
+| Teammates' open PRs | #3 mission-3 reroute helper (`drone-tools`). Update the wiki when it merges. (#15, the revert of #8, was merged into `dice-tracking-sim` only; #9 was closed unmerged, so `main` keeps the height code) |
 
 ## Open issues
 

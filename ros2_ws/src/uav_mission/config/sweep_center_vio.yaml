@@ -1,0 +1,87 @@
+# UAV-ND MVP 2, sweep and center: take off to 3 m, sweep a 7 m x 7 m field lane by lane looking for the die,
+# center over it, hover 30 s, then RTL (the Cube flies back to the takeoff spot and lands there).
+# Everything on VIO (EKF source set 2). Overrides mission.yaml defaults.
+#
+# Choose it for the boot service with:  bash systemd/select_mission.sh sweep_center_vio
+# (then restart uav-mission). Started like the squares: SD (ch6) down; SD up in flight = abort (lands
+# where it is). A flight-mode change on the transmitter always takes over from the mission.
+# Needs the die detector publishing /uav/die/target (in SITL: fake_die).
+#
+# SEARCH AREA: 7 m x 7 m CENTERED ON THE TAKEOFF SPOT (the drone takes off from anywhere; nothing is
+# known about the field): forward -3.5..+3.5 m, left -3.5..+3.5 m, along the heading at arming.
+# The area_* values below are where the DRONE flies, not the area's edges: inset 1 m so the camera still
+# sees the edges. At 3 m the Arducam (82 deg x 57 deg) sees 5.2 m x 3.3 m of ground, so lanes 2.5 m apart
+# overlap whichever way round the camera is mounted. Three lanes: forward -2.5 -> +2.5 m on the right
+# (left -2.5 m), back down the middle (left 0), forward again on the left (left +2.5 m).
+#
+# Timing at 0.5 m/s: takeoff ~10 s, transit ~7 s, sweep 20 m ~40 s, center ~10 s + 5 s, hover 30 s,
+# RTL ~10 s: about 2 min.
+uav_mission:
+  ros__parameters:
+    profile: sweep
+    takeoff_alt: 3.0          # m above the ground at arming; also the sweep and hover height
+    stable_s: 2.0
+    alt_tol: 0.3
+    vz_tol: 0.2
+
+    # search area, TAKEOFF FRAME (x forward, y left), where the drone flies (area inset 1 m)
+    area_x_min: -2.5
+    area_x_max: 2.5
+    area_y_min: -2.5
+    area_y_max: 2.5
+    lane_spacing: 2.5         # m; < 3.3 m ground footprint across the lanes at 3 m
+    transit_speed: 0.5        # m/s
+    sweep_speed: 0.5          # m/s; the die stays in view >= 6 s per pass
+    max_lead: 1.0
+    wp_tol: 0.3
+    sweep_end: rtl            # sweep done, no die: RTL
+
+    # die: seen -> center -> hover over it -> RTL
+    seen_frames: 5            # consecutive detections to switch to CENTER
+    det_timeout_s: 0.5        # detector runs slower than the SITL fake; retune once its rate is measured
+    det_gap_s: 0.5
+    lost_s: 2.0               # die not seen this long while centering: back to the sweep
+    center_tol: 0.15          # m
+    centered_s: 5.0
+    center_end: hover_rtl
+    center_hover_s: 30.0      # hold over the die, then RTL
+    center_kp: 0.6
+    center_ki: 0.05
+    center_kd: 0.1
+    center_max_speed: 0.5     # m/s per axis
+    center_ma_len: 5
+
+    require_vio: true         # refuse to start unless VIO is healthy AND the EKF is on source set 2
+    vio_timeout_s: 1.5        # same as the 3 m square (rides through short cuVSLAM pauses)
+
+    min_start_battery: 0.6
+    rtl_battery: 0.3
+    time_limit_s: 240.0       # whole flight; then RTL
+    preflight_timeout_s: 20.0
+    takeoff_timeout_s: 30.0
+    failsafe_hold_s: 3.0
+
+    # safety box around the takeoff point (uav_gnc clamps every command to it)
+    max_alt: 4.0              # m (RTL_ALT on the Cube is 3 m)
+    min_alt: 0.5
+    max_radius: 7.0           # corners of the search area are 4.9 m away; margin for centering
+    max_speed: 0.7            # m/s; centering at 0.5 m/s per axis is 0.7 m/s diagonally
+    max_vz: 0.5
+
+# Die detector (uav_mission die_detector; started by start_mission.sh for sweep missions).
+# Publishes /uav/die/target for the mission and /uav/die/status (ros2 topic echo /uav/die/status --field data).
+die_detector:
+  ros__parameters:
+    target: red_dice          # black_dice | blue_dice | yellow_dice | red_dice
+    conf: 0.5                 # YOLO confidence threshold
+    weights: ~/Documents/uav-nd/agenticROS-Drone/die_tracking/models/dice_v3.pt
+    camera: '0'               # /dev/video index of the Arducam, or a /dev/v4l/by-id/... path
+    width: 1920
+    height: 1200
+    hfov_deg: 82.0            # AR0234 lens, datasheet
+    # Mounting: the camera looks straight down; which way on the drone the TOP of the image points.
+    # CHECK BEFORE FLYING (props off): hold the drone over the die, move the die forward -> x grows,
+    # move it to the drone's left -> y grows (ros2 topic echo /uav/die/target).
+    image_top: forward        # forward | left | back | right
+    min_height: 0.5           # m; no detections published below this
+    rate_hz: 10.0             # upper limit; YOLO on the Orin may run slower (see detect_hz in the status)

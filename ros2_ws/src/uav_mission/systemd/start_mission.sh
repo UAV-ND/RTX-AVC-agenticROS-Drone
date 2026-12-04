@@ -43,15 +43,20 @@ cp "$UAV_MISSION_PARAMS" "$LOG/mission_params.yaml"
 # Keep the newest 40 numbered mission recordings. Renamed folders are never deleted.
 ls -1d $UAV_LOG_ROOT/run[0-9][0-9][0-9][0-9]_*_mission 2>/dev/null | sort | head -n -40 | xargs -r rm -rf
 
+# Sweep missions look for the die: start the detector (Arducam + YOLO); its debug video goes in $LOG.
+DIE=false
+grep -qE '^\s*profile:\s*sweep' "$UAV_MISSION_PARAMS" && DIE=true
+echo "die detector: $DIE"
 ros2 launch uav_mission mission.launch.py bridge:=true rc_trigger:=true rc_channel:=$UAV_RC_CHANNEL \
-    params:=$UAV_MISSION_PARAMS &
+    params:=$UAV_MISSION_PARAMS die_detector:=$DIE die_record_dir:=$LOG &
 LAUNCH=$!
 sleep 10
 ros2 bag record -s mcap -o "$LOG/bag" \
     /uav/mission/state /uav/fc_status /uav/rc_trigger/status /vio_bridge/status /uav/ekf_source_cmd \
     /visual_slam/tracking/odometry /mavros/odometry/out /mavros/local_position/pose \
     /mavros/local_position/velocity_local /mavros/setpoint_raw/local /mavros/state /mavros/rc/in \
-    /mavros/battery /mavros/statustext/recv /mavros/imu/data > "$LOG/bag_record.log" 2>&1 &
+    /mavros/battery /mavros/statustext/recv /mavros/imu/data /uav/die/target /uav/die/status \
+    > "$LOG/bag_record.log" 2>&1 &
 BAG=$!
 echo "recording to $LOG"; echo "$LOG" >> "$UAV_BOOT_LOG_DIR/recordings.txt"
 echo "READY: flip ch6 LOW -> HIGH to start (status: ros2 topic echo /uav/mission/state)"

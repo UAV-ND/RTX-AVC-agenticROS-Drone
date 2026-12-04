@@ -56,16 +56,18 @@ stateDiagram-v2
 
 Also: PREFLIGHT → ABORTED if it can't enter GUIDED / arm in time (or on abort), and TAKEOFF → LAND on takeoff timeout.
 
-**Competition sweep** (`profile: sweep`, written and unit-tested, not flown):
+**Competition sweep** (`profile: sweep`; MVP 2 `sweep_center_vio.yaml`, SITL-tested with `fake_die`, not flown):
 
 ```mermaid
 stateDiagram-v2
   direction LR
   TAKEOFF --> TRANSIT: at altitude, stable
   TRANSIT --> SWEEP: at the search area
-  SWEEP --> CENTER: die seen<br/>(det_frames)
+  SWEEP --> CENTER: die seen<br/>(seen_frames)
   CENTER --> SWEEP: die lost (lost_s),<br/>resume where it left off
-  CENTER --> LAND: centred for centered_s
+  CENTER --> LAND: centred for centered_s<br/>(center_end land)
+  CENTER --> HOVER: centred for centered_s<br/>(center_end hover_rtl)
+  HOVER --> RTL: center_hover_s over the die
   SWEEP --> PATH: done, no die<br/>(sweep_end return)
   SWEEP --> RTL: done, no die<br/>(sweep_end rtl)
   PATH --> HOVER: back over the start
@@ -134,6 +136,7 @@ Watch live: `ros2 topic echo /uav/mission/state --field data`.
 | File | Flies | Status |
 |---|---|---|
 | `config/square_3m_vio.yaml` | 1.5 m high, **3 m square** (forward, left, back, right), 0.3 m/s, carrot mode. Box 5 m radius / 2.5 m / 0.5 m/s. Battery ≥ 50% | **default; flown successfully** |
+| `config/sweep_center_vio.yaml` | **MVP 2, sweep and center**: 3 m high, sweeps a **7 × 7 m area centred on wherever it took off** (no field position needed) in 3 lanes 2.5 m apart at 0.5 m/s, centres on the `target` die, **hovers 30 s over it, then RTL** (lands at the takeoff spot). No die: RTL after the sweep. Box 7 m radius / 4 m / 0.7 m/s. Battery ≥ 60%. Starts the die detector | unit- and SITL-tested; detector needs Ultralytics + the Arducam |
 | `config/square_10m_fast_vio.yaml` | 3 m high, **10 m square**, corner by corner at the **Cube's default speed** (~3.8 m/s peak). Box 16 m radius / 4 m. Battery ≥ 60%, VIO timeout 1.0 s | simulator-tested; real flights step `path_speed` 1.0 → 2.0 → 0.0 |
 | `config/flight_test_vio.yaml` | older hover / square / sweep-and-return test profiles | superseded |
 | `config/mission.yaml` | defaults for every parameter, incl. the competition sweep | — |
@@ -149,9 +152,42 @@ bash check_mission.sh                        # shows the parameters file; want M
 Editing a value in a mission file takes effect after `sudo systemctl restart uav-mission`.
 YAML gotcha: floats must be written as floats (`0.0`, not `0`) or ROS rejects the parameter.
 
+## Die detector (`die_detector`, MVP 2)
+
+`uav_mission/die_detector.py` + `die_geometry.py`. Started by `start_mission.sh` when the mission file has
+`profile: sweep` (settings: the `die_detector:` section of the same file).
+
+- Reads the **downward Arducam** (AR0234, 1920×1200, 82° horizontal) in its own thread, runs **YOLO
+  `die_tracking/models/dice_v3.pt`** (YOLO26n, classes `black_dice`, `blue_dice`, `yellow_dice`, `red_dice`)
+  on the newest frame, keeps the most confident die of the `target` colour.
+- Pixel → metres: pinhole model, height = EKF height above the takeoff spot, the ray levelled with the
+  drone's roll/pitch (a 3° lean is ~15 cm at 3 m). Publishes **`/uav/die/target`** (PointStamped, level body
+  FLU m, z = confidence), the same contract as `fake_die`.
+- **`image_top`** = which way on the drone the top of the image points. **Check it props-off before
+  flying**: move a die forward under the camera → `x` grows; to the drone's left → `y` grows. Wrong = the
+  drone chases away from the die.
+- `/uav/die/status` (JSON, 1 Hz): `ok`/`problem`, `camera_fps`, `detect_hz`, height, the size-based height
+  from the die (PR #6 formula) as a cross-check, the last detection. `check_mission.sh` checks it.
+- Debug video `die_NN.avi` (annotated, while armed) in the mission's `run####_*_mission` folder;
+  `/uav/die/*` are in the bag.
+
+**Install Ultralytics (once, on the Orin, by a human).** It goes in its own venv so its NumPy 2 / OpenCV
+never replace the system ones ROS and the VIO tools use; the launch file adds the venv to the detector's
+path only (`die_venv`, default `~/yolo_venv`):
+```bash
+python3 -m venv ~/yolo_venv
+~/yolo_venv/bin/pip install ultralytics "numpy<2"
+```
+`numpy<2`: the detector also imports ROS (rclpy, messages), which is built against the system NumPy 1.26.
+That gives CPU PyTorch; check `detect_hz` in `/uav/die/status`. For the GPU, install NVIDIA's PyTorch
+wheel for the Orin's JetPack into the same venv (or export the model to TensorRT).
+
 ## Profiles and path modes (`mission_core.py`)
 
 - `profile`: `hover` | `square` | `sweep` (the competition mission: transit, lawnmower sweep, centre on the die, land or return).
+- `center_end` (sweep): `land` (default: land on the die) | `hover_rtl` (hold a position target over the
+  die for `center_hover_s`, then RTL). Losing the die during that hover does not matter: it holds the
+  position where it measured the die.
 - `path_mode: carrot` (default): a position target slides along the path at `path_speed`. Smooth, slow
   (position-only targets top out ~1–2 m/s).
 - `path_mode: waypoints`: the target is the next corner; ArduPilot plans each leg's speed-up and braking

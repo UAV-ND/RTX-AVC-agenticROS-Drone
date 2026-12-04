@@ -15,6 +15,12 @@ Short version:
 4. Wait for `"preflight_problems": []`, then `rc.py 6=2000` (start), `rc.py 3=1500` once it climbs
    (throttle centred, like the pilot), `rc.py 6=1000` (abort), `rc.py 9=1295` (takeover in ALT_HOLD).
 
+**Sweep and center (MVP 2)**: copy `sweep_center_vio.yaml` the same way and add `fake_die:=true die_x:=<m>
+die_y:=<m>` (local ENU, not the takeoff frame; SITL's default heading puts forward at about +y) and optionally
+`hide_after_s:=3.0 hide_for_s:=4.0` (the die vanishes 3 s after it is first seen, for 4 s). Wait ~30 s
+after `preflight_problems: []` before the start (SITL's IMUs settle; else "Accels inconsistent"), and centre
+the throttle only once it climbs (centred throttle during arming = "Throttle not neutral").
+
 What to check in a run: state sequence `PREFLIGHT → TAKEOFF → PATH → HOVER → LAND → DONE`; distance to each
 corner; overshoot past the square; height; peak speed; landing position; that it disarmed by itself.
 
@@ -33,4 +39,6 @@ corner; overshoot past the square; height; peak speed; landing position; that it
 |---|---|---|
 | 2026-11-18 | 3 m square | corners within 7 cm, 4 cm from outline, landed on start; ch6 abort → LAND and mode takeover → PILOT worked |
 | 2026-11-22 | 10 m fast square, 5 m/s limit | peak 3.8 m/s, corners 2–5 cm, ≤ 0.4 m past the square (16 m sides: 4.7 m/s) |
+| 2026-12-03 | MVP 2 sweep and center, die 6 m ahead / 2 m left (old field-ahead area) | `TRANSIT → SWEEP → CENTER → HOVER → RTL → DONE`; centred to 0.07 m, hover 2.7 cm mean / 9 cm max from the die at 3.01 m, RTL landed 1 cm from takeoff, 120 s |
+| 2026-12-03 | MVP 2, 7 × 7 m area centred on takeoff, die hidden 4 s while centring | lost → resumed the sweep → re-found 2.5 s later → centred; hover 2.0 cm mean / 4.3 cm max, stayed within 3.5 m of takeoff, RTL landed 0.6 cm from takeoff |
 | 2026-11-22 | 10 m fast square, Cube default speed (`path_speed 0.0`) | no speed command sent; peak 3.78 m/s, square 18.9 s, corners ≤ 7 cm, ≤ 0.39 m off the outline, height 3.00–3.02 m, landed 1 cm from start |

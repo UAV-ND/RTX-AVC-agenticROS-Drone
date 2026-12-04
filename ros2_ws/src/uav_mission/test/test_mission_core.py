@@ -138,6 +138,41 @@ def to_takeoff_frame(fc, x, y):
     return c * x + s * y, -s * x + c * y
 
 
+def test_center_end_hover_rtl_holds_over_die_then_rtl_home():
+    m, fc = started(Params(center_end='hover_rtl', center_hover_s=30.0))
+    hover = []
+
+    def rec(m, fc):
+        if m.state == HOVER:
+            hover.append((fc.t, math.hypot(fc.x - 4.0, fc.y - 4.0)))
+    states = run(m, fc, 300, hook=rec)
+    assert states == FULL + [CENTER, HOVER, RTL, DONE]
+    assert 'centered' in m.events[5][3] and 'hover 30 s done' in m.events[6][3]
+    assert 29.5 <= hover[-1][0] - hover[0][0] <= 30.5
+    assert max(d for _, d in hover) < 0.25                  # stays over the die the whole hover
+    assert not fc.armed and math.hypot(fc.x, fc.y) < 0.3   # RTL lands back at the takeoff point
+    assert LAND not in states
+
+
+def test_center_end_hover_rtl_ignores_losing_the_die_while_hovering():
+    m, fc = started(Params(center_end='hover_rtl', center_hover_s=10.0))
+    states = run(m, fc, 200, hook=when(HOVER)(lambda m, fc: setattr(fc, 'camera_on', False)))
+    assert states == FULL + [CENTER, HOVER, RTL, DONE]     # no return to SWEEP from HOVER
+
+
+def test_abort_during_center_hover_lands_there():
+    m, fc = started(Params(center_end='hover_rtl'))
+    states = run(m, fc, 200, hook=when(HOVER)(lambda m, fc: m.abort()))
+    assert states == FULL + [CENTER, HOVER, LAND, DONE]
+    assert math.hypot(fc.x - 4.0, fc.y - 4.0) < 0.3
+
+
+def test_unknown_center_end_refused():
+    m, fc = Mission(p=Params(center_end='hover')), FakeCopter()
+    ok, msg = m.start(fc.inputs())
+    assert not ok and 'center_end' in msg
+
+
 def test_no_target_sweeps_whole_area_then_rtl():
     m, fc = started(die=None)
     lefts, fwds = [], []
@@ -541,3 +576,26 @@ def test_unknown_path_mode_refused():
     m = Mission(p=Params(profile='square', path_mode='spline'))
     ok, msg = m.start(FakeCopter().inputs())
     assert not ok and 'unknown path_mode' in msg
+
+
+def test_sweep_center_vio_config_finds_die_hovers_then_rtl_home():
+    cfg, p, lim = _load_cfg('sweep_center_vio.yaml')
+    assert p.profile == 'sweep' and p.center_end == 'hover_rtl' and p.center_hover_s == 30.0 and p.require_vio
+    # the drone's lanes stay 1 m inside the 7 m x 7 m area centered on takeoff (-3.5..3.5 both ways)
+    assert (p.area_x_min, p.area_x_max, p.area_y_min, p.area_y_max) == (-2.5, 2.5, -2.5, 2.5)
+    # lanes cover the field even with the camera's narrow side (57 deg) across them
+    across = 2 * p.takeoff_alt * math.tan(math.radians(57.0 / 2))
+    assert p.lane_spacing < across and p.area_y_min - across / 2 <= -3.5 and p.area_y_max + across / 2 >= 3.5
+    assert math.hypot(3.5, 3.5) + 1.0 <= lim.max_radius
+    assert p.takeoff_alt + p.alt_tol <= lim.max_alt
+    assert max(p.sweep_speed, p.transit_speed) <= lim.max_speed
+    assert math.hypot(p.center_max_speed, p.center_max_speed) <= lim.max_speed + 0.01
+    c, s = math.cos(0.3), math.sin(0.3)                    # FakeCopter yaw; die at forward 3, left 3
+    m, fc = Mission(p=p), FakeCopter(die=(c * 3 - s * 3, s * 3 + c * 3))
+    fc.source_set = 2
+    ok, msg = m.start(fc.inputs())
+    assert ok, msg
+    states = run(m, fc, p.time_limit_s)
+    assert states == FULL + [CENTER, HOVER, RTL, DONE]
+    assert m.events[-1][0] < p.time_limit_s                # finished well inside the time limit
+    assert not fc.armed and math.hypot(fc.x, fc.y) < 0.3
