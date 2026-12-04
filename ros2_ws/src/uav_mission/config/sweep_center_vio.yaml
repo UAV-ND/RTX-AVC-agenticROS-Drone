@@ -75,7 +75,9 @@ die_detector:
     target: red_dice          # black_dice | blue_dice | yellow_dice | red_dice
     conf: 0.5                 # YOLO confidence threshold
     weights: ~/Documents/uav-nd/agenticROS-Drone/die_tracking/models/dice_v3.pt
-    camera: '0'               # /dev/video index of the Arducam, or a /dev/v4l/by-id/... path
+    # Arducam B0495 (USB3 2.3MP) by its fixed USB id; /dev/videoN numbers depend on plug order and the
+    # D435i also creates /dev/video* devices. 30 fps at 1920x1200 MJPG (measured 2026-12-03).
+    camera: /dev/v4l/by-id/usb-Arducam_Arducam_B0495__USB3_2.3MP__Arducam_202500915_0001-video-index0
     width: 1920
     height: 1200
     hfov_deg: 82.0            # AR0234 lens, datasheet

@@ -7,6 +7,8 @@ Positions are the Cube's EKF estimate (what the navigation source believed), not
 
 | Date | What | Result | Data |
 |---|---|---|---|
+| 2026-12-03 | MVP 2 die detector, **bench** (Arducam + YOLO on the Orin, cuVSLAM running, no die in view) | Ultralytics 8.4 / PyTorch 2.15 (CUDA) in `~/yolo_venv`: YOLO `dice_v3` 36–41 ms/frame on the GPU (CPU: 317 ms). Arducam 30 fps at 1920×1200; detector at its 10 Hz cap. GPU 90–94 % busy; cuVSLAM 29.9 → 29.0 Hz, largest gap 67 → 100 ms (OK vs the 1.5 s VIO timeout). On a simulated 3 m frame: all 4 colours found (yellow only 0.31 confidence), red's offset matched the simulator to 1 cm | — |
+| 2026-12-03 | MVP 2 sweep and center, **simulator** | Full mission and die-lost-while-centring both passed; hover 2–3 cm mean from the die, RTL landed ≤ 1 cm from takeoff | [06](06-simulation.md) |
 | 2026-11-22 | Fast 10 m square at 3 m, **simulator** | Cube default speed: peak 3.78 m/s, corners ≤ 7 cm, landed 1 cm from start | [06](06-simulation.md) |
 | 2026-11-19/20 | **First autonomous 3 m square on VIO** (real drone, SD start) | **Complete success.** 57 s flight; corners within 5–7 cm, median 2 cm from the outline, 0.30 m/s, height 1.35–1.55 m; hover 3 cm and **landed 3 cm from takeoff**; gentle landing, auto-disarm; VIO 29.4 Hz, no gaps, no bridge holds; EKF vs VIO median 2.3 cm. Procedure issues: throttle left low, mode switch on STABILIZE | `first_autonomous_square_run0004/` (README, `analyze_square.py`, `analysis.txt`); boot 13. Cube .BIN not collected |
 | 2026-11-18 | Props-off bench test of the mission service | Passed: start, ch6 abort, mode takeover | checklist F1 |
