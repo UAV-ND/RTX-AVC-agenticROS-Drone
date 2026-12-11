@@ -27,6 +27,7 @@ Update this list when something is done or found. Dates are when it was raised.
 | 2026-11-18 | Cube IMU heater blocks arming ~2.5 min in the cold |
 | 2026-11-19 | Cube `.BIN` for the first autonomous square not collected |
 | 2026-11-17 | ARK Flow / rangefinder position offsets (FLOW_POS_*, RNGFND1_POS_*) not measured |
+| 2026-12-11 | With the die detector running (YOLO 10 Hz on the GPU) cuVSLAM dropped 29 → ~24 Hz with 9 VIO pauses of 0.3–0.6 s in 2 min (it was 29 Hz on 2026-12-03). Small grid now runs YOLO at 5 Hz; check the effect. Cube stream rates also low this boot (attitude 4 Hz, position 2 Hz): run `check_cube_params.py` |
 | 2026-11-17 | Orin in 25 W mode with dynamic clocks; pinning clocks might steady cuVSLAM rate (untested) |
 | 2026-11-18 | Bluetooth SSH written (`orin_setup/bluetooth_ssh/`), not installed or tested |
 | 2026-11-08 | Orin has no RTC battery: clock reads 1969 without network |

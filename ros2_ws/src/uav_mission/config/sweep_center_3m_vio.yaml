@@ -91,4 +91,4 @@ die_detector:
     # move it to the drone's left -> y grows (ros2 topic echo /uav/die/target).
     image_top: forward        # forward | left | back | right
     min_height: 0.5           # m; no detections published below this
-    rate_hz: 10.0             # upper limit; YOLO on the Orin may run slower (see detect_hz in the status)
+    rate_hz: 5.0              # 5 Hz (2026-12-11): at 10 Hz YOLO slowed cuVSLAM to ~24 Hz with 0.3-0.6 s VIO pauses
