@@ -171,12 +171,18 @@ YAML gotcha: floats must be written as floats (`0.0`, not `0`) or ROS rejects th
   from the die (PR #6 formula) as a cross-check, the last detection. `check_mission.sh` checks it.
 - Debug video `die_NN.avi` (annotated, while armed) in the mission's `run####_*_mission` folder;
   `/uav/die/*` are in the bag.
-- **Live video in a browser** (added 2026-12-11): the same annotated frames as an MJPEG stream, armed or
+- **Camera load** (2026-12-11): `capture_fps` (default 10) limits how many Arducam frames are decoded per
+  second; the camera still sends 30, but only every third is decoded (grab is cheap, MJPEG decode at
+  1920×1200 is not). Decoding all 30 cost cuVSLAM frames (29 → ~24 Hz, 0.3–0.6 s VIO pauses). The small
+  grid also runs YOLO at `rate_hz: 5`.
+- **Live video in a browser** (added 2026-12-11): the annotated frames, armed or
   not, at **`http://uav-nd-orin:8081/`** over Tailscale or **`http://192.168.55.1:8081/`** over the USB-C
   cable. Nothing to install on the laptop. Overlay: boxes (target green), image-centre cross, height, the
   die's forward/left offset in metres, mission state (SWEEP / CENTER / HOVER) and ARMED. 640 px wide,
   ~10 fps, ~20 KB a frame (~1.5 Mbit/s); frames are only encoded while someone watches. Read-only: the page
-  can't command anything. Settings in the `die_detector:` section: `stream_port` (8081, 0 = off),
+  can't command anything. The page fetches **one newest frame at a time** (`/frame.jpg`) and retries by itself
+  if one doesn't come within 3 s, so it can't freeze behind a backlog (the first version streamed MJPEG and
+  froze until a page reload on 2026-12-11; `/stream` is kept for VLC). Settings in the `die_detector:` section: `stream_port` (8081, 0 = off),
   `stream_bind` (0.0.0.0: every network the Orin is on, including campus Wi-Fi), `stream_width`,
   `stream_quality`. `check_mission.sh` prints the address and how many are watching. In flight it needs the
   Orin's network link (Tailscale over Wi-Fi), so expect it to drop at range; the recording is the backup.

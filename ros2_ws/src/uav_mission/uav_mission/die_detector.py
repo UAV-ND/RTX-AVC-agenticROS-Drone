@@ -42,33 +42,82 @@ from std_msgs.msg import String
 
 from uav_mission.die_geometry import IMAGE_TOPS, height_from_die, pixel_to_offset, roll_pitch_from_quat
 
+# Live video page: fetches one frame at a time (the newest), so it can't fall behind like a long MJPEG
+# stream; if a frame doesn't come within 3 s it retries by itself. /stream is still there for VLC etc.
+PAGE = """<!doctype html><html><head><meta charset="utf-8"><title>UAV-ND die camera</title>
+<meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;background:#111;color:#ddd;font-family:sans-serif">
+<p style="margin:8px">UAV-ND die camera &middot; <span id="s">connecting...</span></p>
+<img id="v" style="width:100%;max-width:1280px;display:block">
+<script>
+const v = document.getElementById('v'), st = document.getElementById('s');
+let seq = -1, n = 0, t0 = Date.now(), last = Date.now();
+async function loop() {
+  for (;;) {
+    const ctl = new AbortController(), to = setTimeout(() => ctl.abort(), 3000);
+    try {
+      const r = await fetch('/frame.jpg?after=' + seq, {cache: 'no-store', signal: ctl.signal});
+      if (r.ok) {
+        seq = +(r.headers.get('X-Frame-Seq') || seq);
+        const url = URL.createObjectURL(await r.blob()), old = v.src;
+        v.src = url; if (old) URL.revokeObjectURL(old);
+        n++; last = Date.now();
+      }
+    } catch (e) {}
+    clearTimeout(to);
+    const age = (Date.now() - last) / 1000;
+    if (Date.now() - t0 > 2000) { st.textContent = (n / ((Date.now() - t0) / 1000)).toFixed(1) + ' fps'
+      + (age > 2 ? ' - no new frame for ' + age.toFixed(0) + ' s, retrying' : ''); n = 0; t0 = Date.now(); }
+    if (age > 2) await new Promise(res => setTimeout(res, 300));
+  }
+}
+loop();
+</script></body></html>"""
+
 DEFAULT_WEIGHTS = os.path.expanduser('~/Documents/uav-nd/agenticROS-Drone/die_tracking/models/dice_v3.pt')
 
 
 class LatestFrame:
     """Reads the camera in its own thread and keeps only the newest frame (OpenCV queues frames;
-    reading them in turn from a slow loop would hand YOLO old images)."""
+    reading them in turn from a slow loop would hand YOLO old images).
 
-    def __init__(self, source: str, width: int, height: int):
+    capture_fps limits the work: the camera is asked for that frame rate, and whatever it really
+    sends, only up to capture_fps frames a second are DECODED (grab() every frame, which is cheap,
+    retrieve() = MJPEG decode only when due). Decoding 1920x1200 MJPEG at 30 fps cost cuVSLAM
+    frames on the Orin (2026-12-11)."""
+
+    def __init__(self, source: str, width: int, height: int, capture_fps: float = 10.0):
         self.cap = cv2.VideoCapture(int(source) if source.isdigit() else source, cv2.CAP_V4L2)
         self.cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
         self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
         self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
+        if capture_fps > 0:
+            self.cap.set(cv2.CAP_PROP_FPS, capture_fps)
         self.size = (int(self.cap.get(cv2.CAP_PROP_FRAME_WIDTH)), int(self.cap.get(cv2.CAP_PROP_FRAME_HEIGHT)))
+        self.camera_fps = float(self.cap.get(cv2.CAP_PROP_FPS) or 0.0)     # what the driver agreed to
+        self.period = 1.0 / capture_fps if capture_fps > 0 else 0.0
         self.lock = threading.Lock()
-        self.frame, self.t, self.seq, self.n_read = None, None, 0, 0
+        self.frame, self.t, self.seq, self.n_read, self.n_grab = None, None, 0, 0, 0
         self.running = self.cap.isOpened()
         self.thread = threading.Thread(target=self._run, daemon=True)
         self.thread.start()
 
     def _run(self):
+        t_last = 0.0
         while self.running:
-            ok, frame = self.cap.read()
-            if not ok:
+            if not self.cap.grab():
                 time.sleep(0.05)
                 continue
+            self.n_grab += 1
+            now = time.monotonic()
+            if now - t_last < self.period - 0.005:       # not due: skip the decode
+                continue
+            ok, frame = self.cap.retrieve()
+            if not ok:
+                continue
+            t_last = now
             with self.lock:
-                self.frame, self.t, self.seq = frame, time.monotonic(), self.seq + 1
+                self.frame, self.t, self.seq = frame, now, self.seq + 1
                 self.n_read += 1
 
     def latest(self):
@@ -97,6 +146,7 @@ class DieDetector(Node):
         self.min_height = float(P('min_height', 0.5).value)
         self.die_side = float(P('die_side_m', 0.1524).value)
         self.period = 1.0 / float(P('rate_hz', 10.0).value)  # upper limit; YOLO may be slower
+        self.capture_fps = float(P('capture_fps', 10.0).value)   # frames decoded per second (0 = all)
         self.record_dir = os.path.expanduser(str(P('record_dir', '').value))
         self.stream_port = int(P('stream_port', 8081).value)     # 0 = no live stream
         self.stream_bind = str(P('stream_bind', '0.0.0.0').value)
@@ -108,12 +158,14 @@ class DieDetector(Node):
         self.pose, self.ground_z, self.armed = None, None, False
         self.problem, self.model, self.camera = '', None, None
         self.n_done, self.n_seen, self.t_rate, self.rate, self.cam_rate, self.n_read0 = 0, 0, time.monotonic(), 0.0, 0.0, 0
+        self.grab_rate, self.n_grab0 = 0.0, 0
         self.last, self.height = None, None                  # latest detection and height, for the status
         self.running, self.worker = False, None
         self.writer, self.n_video = None, 0
         self.mission_state = ''
         self.jpeg, self.jpeg_seq, self.viewers = None, 0, 0
         self.jpeg_cond = threading.Condition()
+        self.t_poll = 0.0                                   # last /frame.jpg request (page polling)
         self.httpd = None
 
         self.create_subscription(PoseStamped, '/mavros/local_position/pose', self.on_pose, qos_profile_sensor_data)
@@ -125,7 +177,7 @@ class DieDetector(Node):
 
         self.load_model()
         if self.model is not None:
-            self.camera = LatestFrame(self.source, *self.req_size)
+            self.camera = LatestFrame(self.source, *self.req_size, self.capture_fps)
             if not self.camera.running:
                 self.problem = f'camera {self.source} did not open'
             elif self.camera.size != self.req_size:
@@ -228,13 +280,14 @@ class DieDetector(Node):
                          'height_from_die': _r(height_from_die(side, w_img, self.hfov, self.die_side))}
         self.height = height
         recording = bool(self.record_dir and self.armed)
-        if recording or self.viewers > 0:
+        watched = self.viewers > 0 or time.monotonic() - self.t_poll < 3.0
+        if recording or watched:
             self.annotate(frame, dice, offset, height)
         if recording:
             self.record(frame)
         else:
             self.close_video()                               # one file per arming
-        if self.viewers > 0:
+        if watched:
             self.publish_jpeg(frame)
 
     # ---- debug video --------------------------------------------------------------------------
@@ -281,7 +334,8 @@ class DieDetector(Node):
 
     def next_jpeg(self, after_seq, timeout=2.0):
         with self.jpeg_cond:
-            self.jpeg_cond.wait_for(lambda: self.jpeg_seq != after_seq or not self.running, timeout)
+            self.jpeg_cond.wait_for(lambda: (self.jpeg is not None and self.jpeg_seq != after_seq)
+                                    or not self.running, timeout)
             return self.jpeg, self.jpeg_seq
 
     def start_stream(self):
@@ -293,16 +347,30 @@ class DieDetector(Node):
 
             def do_GET(self):
                 if self.path in ('/', '/index.html'):
-                    body = (b'<!doctype html><html><head><meta charset="utf-8"><title>UAV-ND die camera</title>'
-                            b'<meta name="viewport" content="width=device-width,initial-scale=1"></head>'
-                            b'<body style="margin:0;background:#111;color:#ddd;font-family:sans-serif">'
-                            b'<p style="margin:8px">UAV-ND die camera (live, ~10 fps)</p>'
-                            b'<img src="/stream" style="width:100%;max-width:1280px;display:block"></body></html>')
+                    body = PAGE.encode()
                     self.send_response(200)
-                    self.send_header('Content-Type', 'text/html')
+                    self.send_header('Content-Type', 'text/html; charset=utf-8')
                     self.send_header('Content-Length', str(len(body)))
                     self.end_headers()
                     self.wfile.write(body)
+                elif self.path.startswith('/frame.jpg'):
+                    node.t_poll = time.monotonic()
+                    after = -1
+                    try:
+                        after = int(self.path.split('after=')[1]) if 'after=' in self.path else -1
+                    except ValueError:
+                        pass
+                    jpg, seq = node.next_jpeg(after, timeout=1.5)    # the newest frame, never a queue
+                    if jpg is None:
+                        self.send_error(503, 'no frame yet')
+                        return
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'image/jpeg')
+                    self.send_header('Content-Length', str(len(jpg)))
+                    self.send_header('Cache-Control', 'no-store')
+                    self.send_header('X-Frame-Seq', str(seq))
+                    self.end_headers()
+                    self.wfile.write(jpg)
                 elif self.path == '/stream':
                     self.send_response(200)
                     self.send_header('Content-Type', 'multipart/x-mixed-replace; boundary=frame')
@@ -349,13 +417,15 @@ class DieDetector(Node):
         if dt >= 1.0:
             self.rate = self.n_done / dt
             n_read = self.camera.n_read if self.camera is not None else 0
+            n_grab = self.camera.n_grab if self.camera is not None else 0
             self.cam_rate = (n_read - self.n_read0) / dt
-            self.n_done, self.n_read0, self.t_rate = 0, n_read, now
+            self.grab_rate = (n_grab - self.n_grab0) / dt
+            self.n_done, self.n_read0, self.n_grab0, self.t_rate = 0, n_read, n_grab, now
         last = dict(self.last) if self.last else None
         if last:
             last['age_s'] = round(now - last.pop('t'), 1)
         s = {'ok': not self.problem, 'problem': self.problem, 'target': self.target,
-             'camera': self.source, 'camera_fps': round(self.cam_rate, 1), 'detect_hz': round(self.rate, 1),
+             'camera': self.source, 'camera_fps': round(self.cam_rate, 1), 'camera_sent_fps': round(self.grab_rate, 1), 'detect_hz': round(self.rate, 1),
              'device': self.device, 'height': _r(self.height), 'armed': self.armed,
              'published': self.n_seen, 'last': last,
              'stream_port': self.stream_port if self.httpd else 0, 'viewers': self.viewers}

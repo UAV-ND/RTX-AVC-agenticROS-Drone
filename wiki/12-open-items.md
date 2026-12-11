@@ -28,7 +28,11 @@ Update this list when something is done or found. Dates are when it was raised.
 | 2026-11-19 | Cube `.BIN` for the first autonomous square not collected |
 | 2026-11-17 | ARK Flow / rangefinder position offsets (FLOW_POS_*, RNGFND1_POS_*) not measured |
 | 2026-12-11 | With the die detector running (YOLO 10 Hz on the GPU) cuVSLAM dropped 29 → ~24 Hz with 9 VIO pauses of 0.3–0.6 s in 2 min (it was 29 Hz on 2026-12-03). Small grid now runs YOLO at 5 Hz; check the effect. Cube stream rates also low this boot (attitude 4 Hz, position 2 Hz): run `check_cube_params.py` |
-| 2026-11-17 | Orin in 25 W mode with dynamic clocks; pinning clocks might steady cuVSLAM rate (untested) |
+| 2026-12-11 | **LAND did not auto-disarm on the bench** (props off) for 75 s; on 2026-11-23 it took 4 s. EKF height read ~1.3 m while on the bench under VIO (0.1 m after switching to ARK Flow). Find out why before relying on auto-disarm; meanwhile the pilot disarms with SF (up, then down) once it sits still |
+| 2026-12-11 | Arducam missing from USB after every reboot today (3 times); came back when re-plugged. Fix the cable/port before flying |
+| 2026-12-11 | A ground station on the Cube's USB (Mission Planner, MAVProxy, `check_cube_params.py`) lowers the running SR0 rates (saved values stay 10). Symptom: `check_fclink` attitude 4 Hz / position 2 Hz. Fix: power-cycle the Cube. Use the telemetry radio for Mission Planner |
+| 2026-12-11 | `FLOW_POS_X` / `FLOW_POS_Z` found at 0.1 m (were 0): who set them? Confirm the measured ARK Flow offset |
+| 2026-11-17 | Orin in 25 W mode with dynamic clocks; `sudo jetson_clocks` pins them (1344 MHz, tried 2026-12-11; resets at reboot) |
 | 2026-11-18 | Bluetooth SSH written (`orin_setup/bluetooth_ssh/`), not installed or tested |
 | 2026-11-08 | Orin has no RTC battery: clock reads 1969 without network |
 | — | `packages/ros-camera/src/vio/CLAUDE.md` describes the OpenVINS era and is partly outdated; the wiki is current |

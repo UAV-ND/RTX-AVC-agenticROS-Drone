@@ -92,3 +92,4 @@ die_detector:
     image_top: forward        # forward | left | back | right
     min_height: 0.5           # m; no detections published below this
     rate_hz: 5.0              # 5 Hz (2026-12-11): at 10 Hz YOLO slowed cuVSLAM to ~24 Hz with 0.3-0.6 s VIO pauses
+    capture_fps: 10.0         # Arducam frames decoded per second (2026-12-11: 30 fps decoding cost cuVSLAM frames)

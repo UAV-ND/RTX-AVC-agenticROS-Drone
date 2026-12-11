@@ -8,6 +8,7 @@ Newest first. One line per change; PR numbers in brackets (merge dates in UTC). 
 
 | Date | Change |
 |---|---|
+| 2026-12-11 | Die detector: `capture_fps` (default 10) decodes at most 10 Arducam frames a second (grab all, decode every third) to stop starving cuVSLAM; live-video page polls one newest frame at a time and retries (the MJPEG page froze); status reports `camera_sent_fps`. Bench test of the small grid logged (LAND did not auto-disarm; SD abort arrived while already landing). |
 | 2026-12-11 | Small grid: die detector limited to 5 Hz (`rate_hz` 10 → 5) after YOLO at 10 Hz slowed cuVSLAM from 29 to ~24 Hz with 0.3–0.6 s VIO pauses on the bench. |
 | 2026-12-11 | MVP 2 small grid: `sweep_center_3m_vio.yaml` (1.75 m high, 3 × 3 m area centred on takeoff, 2 lanes 1.5 m apart, 3.5 m box), unit test with the die at corners/edges/centre, SITL run passed. Die detector: **live annotated video in a browser** (MJPEG on port 8081, mission state in the overlay, `stream_*` settings), readable overlay at 640 px, quiet exit on SIGTERM; `check_mission.sh` prints the video address. |
 | 2026-12-03 | MVP 2 die detector bench test: Arducam set by its fixed `/dev/v4l/by-id/` path in `sweep_center_vio.yaml`; Ultralytics + CUDA PyTorch in `~/yolo_venv`, YOLO 10 Hz on the GPU next to cuVSLAM (29 Hz). [#20] |
