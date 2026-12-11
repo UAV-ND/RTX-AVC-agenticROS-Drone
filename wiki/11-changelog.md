@@ -8,6 +8,7 @@ Newest first. One line per change; PR numbers in brackets (merge dates in UTC). 
 
 | Date | Change |
 |---|---|
+| 2026-12-11 | MVP 2 small grid: `sweep_center_3m_vio.yaml` (3 × 3 m area centred on takeoff, 2 lanes 1.5 m apart, 3.5 m box), unit test with the die at corners/edges/centre, SITL run passed. Die detector: **live annotated video in a browser** (MJPEG on port 8081, mission state in the overlay, `stream_*` settings), readable overlay at 640 px, quiet exit on SIGTERM; `check_mission.sh` prints the video address. |
 | 2026-12-03 | MVP 2 die detector bench test: Arducam set by its fixed `/dev/v4l/by-id/` path in `sweep_center_vio.yaml`; Ultralytics + CUDA PyTorch in `~/yolo_venv`, YOLO 10 Hz on the GPU next to cuVSLAM (29 Hz). [#20] |
 | 2026-12-03 | **MVP 2, sweep and center** (`sweep_center_vio.yaml`): sweep a 7 × 7 m area centred on the takeoff spot, centre on the `target` die, hover 30 s over it, RTL. `center_end: hover_rtl` / `center_hover_s` in the mission; new `die_detector` node (Arducam + YOLO `dice_v3` → `/uav/die/target`, tilt-corrected, `/uav/die/status`, debug video), started by `start_mission.sh` for sweep missions, checked by `check_mission.sh`; Ultralytics in its own venv `~/yolo_venv`. Unit- and SITL-tested; detector not yet run on the Arducam. [#19] |
 | 2026-12-03 | PR #9 (`dice-tracking-sim`) closed unmerged: its dice work was already on `main` via #6; its only remaining change was #15's revert of the drone-height code. |

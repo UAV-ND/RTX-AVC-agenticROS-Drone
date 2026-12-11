@@ -16,6 +16,12 @@ Pixel -> metres: see die_geometry.py (incl. the `image_top` mounting check befor
 Debug video: with `record_dir` set, the annotated frames are written to <record_dir>/die_<n>.avi
 while the drone is armed (one file per arming).
 
+Live video: with `stream_port` > 0 (default 8081) the annotated frames are also served as an MJPEG stream,
+armed or not: open http://<orin>:8081/ in any browser (over Tailscale: http://uav-nd-orin:8081/, over the
+USB-C cable: http://192.168.55.1:8081/). Frames are scaled to `stream_width` px and only encoded while
+someone is watching. The overlay shows the boxes, the image centre, height, the die's offset and the
+mission state (SWEEP / CENTER / HOVER ...). Read-only: the page cannot command anything.
+
 Needs Ultralytics (and PyTorch) in the Python that runs ROS: see wiki/04-missions.md.
 """
 import json
@@ -23,11 +29,13 @@ import math
 import os
 import threading
 import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import cv2
 import rclpy
 from geometry_msgs.msg import PointStamped, PoseStamped
 from mavros_msgs.msg import State
+from rclpy.executors import ExternalShutdownException
 from rclpy.node import Node
 from rclpy.qos import qos_profile_sensor_data
 from std_msgs.msg import String
@@ -90,6 +98,10 @@ class DieDetector(Node):
         self.die_side = float(P('die_side_m', 0.1524).value)
         self.period = 1.0 / float(P('rate_hz', 10.0).value)  # upper limit; YOLO may be slower
         self.record_dir = os.path.expanduser(str(P('record_dir', '').value))
+        self.stream_port = int(P('stream_port', 8081).value)     # 0 = no live stream
+        self.stream_bind = str(P('stream_bind', '0.0.0.0').value)
+        self.stream_width = int(P('stream_width', 640).value)
+        self.stream_quality = int(P('stream_quality', 70).value)
         if self.image_top not in IMAGE_TOPS:
             raise SystemExit(f'image_top {self.image_top!r}: use one of {IMAGE_TOPS}')
 
@@ -99,9 +111,14 @@ class DieDetector(Node):
         self.last, self.height = None, None                  # latest detection and height, for the status
         self.running, self.worker = False, None
         self.writer, self.n_video = None, 0
+        self.mission_state = ''
+        self.jpeg, self.jpeg_seq, self.viewers = None, 0, 0
+        self.jpeg_cond = threading.Condition()
+        self.httpd = None
 
         self.create_subscription(PoseStamped, '/mavros/local_position/pose', self.on_pose, qos_profile_sensor_data)
         self.create_subscription(State, '/mavros/state', self.on_state, qos_profile_sensor_data)
+        self.create_subscription(String, '/uav/mission/state', self.on_mission, 10)
         self.pub = self.create_publisher(PointStamped, '/uav/die/target', 10)
         self.pub_status = self.create_publisher(String, '/uav/die/status', 10)
         self.create_timer(1.0, self.publish_status)
@@ -121,6 +138,8 @@ class DieDetector(Node):
             self.running = True
             self.worker = threading.Thread(target=self.loop, daemon=True)
             self.worker.start()
+            if self.stream_port > 0:
+                self.start_stream()
 
     def load_model(self):
         try:
@@ -152,6 +171,12 @@ class DieDetector(Node):
 
     def on_state(self, m):
         self.armed = m.armed
+
+    def on_mission(self, m):
+        try:
+            self.mission_state = json.loads(m.data).get('state', '')
+        except ValueError:
+            pass
 
     # ---- detection loop -----------------------------------------------------------------------
     def loop(self):
@@ -202,24 +227,38 @@ class DieDetector(Node):
                          'offset': None if offset is None else [round(c, 2) for c in offset],
                          'height_from_die': _r(height_from_die(side, w_img, self.hfov, self.die_side))}
         self.height = height
-        if self.record_dir and self.armed:
-            self.record(frame, dice, best, offset, height)
+        recording = bool(self.record_dir and self.armed)
+        if recording or self.viewers > 0:
+            self.annotate(frame, dice, offset, height)
+        if recording:
+            self.record(frame)
         else:
             self.close_video()                               # one file per arming
+        if self.viewers > 0:
+            self.publish_jpeg(frame)
 
     # ---- debug video --------------------------------------------------------------------------
-    def record(self, frame, dice, best, offset, height):
-        for conf, (u, v), (x1, y1, x2, y2), label in dice:
-            color = (0, 255, 0) if label == self.target else (128, 128, 128)
-            cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), color, 2)
-            cv2.putText(frame, f'{label} {conf:.2f}', (int(x1), max(int(y1) - 8, 20)),
-                        cv2.FONT_HERSHEY_SIMPLEX, 0.7, color, 2)
+    def annotate(self, frame, dice, offset, height):
         h_img, w_img = frame.shape[:2]
-        cv2.drawMarker(frame, (w_img // 2, h_img // 2), (0, 0, 255), cv2.MARKER_CROSS, 40, 2)
+        k = w_img / 640.0                                    # sizes readable after scaling to 640 px
+        fs, th = 0.6 * k, max(1, round(1.5 * k))
+        for conf, (u, v), (x1, y1, x2, y2), label in dice:
+            color = (0, 255, 0) if label == self.target else (160, 160, 160)
+            cv2.rectangle(frame, (int(x1), int(y1)), (int(x2), int(y2)), color, th)
+            cv2.putText(frame, f'{label} {conf:.2f}', (int(x1), max(int(y1) - int(8 * k), int(20 * k))),
+                        cv2.FONT_HERSHEY_SIMPLEX, 0.5 * k, color, th)
+        cv2.drawMarker(frame, (w_img // 2, h_img // 2), (0, 0, 255), cv2.MARKER_CROSS, int(25 * k), th)
         text = f'h {height:.2f} m' if height is not None else 'h -'
         if offset is not None:
             text += f'  fwd {offset[0]:+.2f}  left {offset[1]:+.2f} m'
-        cv2.putText(frame, text, (20, 40), cv2.FONT_HERSHEY_SIMPLEX, 1.0, (0, 0, 255), 2)
+        state = (self.mission_state or '-') + ('  ARMED' if self.armed else '')
+        for i, line in enumerate((text, f'{state}  target {self.target}')):
+            org = (int(10 * k), int((25 + 25 * i) * k))
+            cv2.putText(frame, line, org, cv2.FONT_HERSHEY_SIMPLEX, fs, (0, 0, 0), th + max(1, round(2 * k)))
+            cv2.putText(frame, line, org, cv2.FONT_HERSHEY_SIMPLEX, fs, (0, 255, 255), th)
+
+    def record(self, frame):
+        h_img, w_img = frame.shape[:2]
         if self.writer is None:
             os.makedirs(self.record_dir, exist_ok=True)
             self.n_video += 1
@@ -227,6 +266,76 @@ class DieDetector(Node):
             self.writer = cv2.VideoWriter(path, cv2.VideoWriter_fourcc(*'MJPG'), 5.0, (w_img, h_img))
             self.get_logger().info(f'recording {path}')
         self.writer.write(frame)
+
+    # ---- live MJPEG stream (browser) -----------------------------------------------------------
+    def publish_jpeg(self, frame):
+        h_img, w_img = frame.shape[:2]
+        if 0 < self.stream_width < w_img:
+            frame = cv2.resize(frame, (self.stream_width, round(h_img * self.stream_width / w_img)),
+                               interpolation=cv2.INTER_AREA)
+        ok, buf = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, self.stream_quality])
+        if ok:
+            with self.jpeg_cond:
+                self.jpeg, self.jpeg_seq = buf.tobytes(), self.jpeg_seq + 1
+                self.jpeg_cond.notify_all()
+
+    def next_jpeg(self, after_seq, timeout=2.0):
+        with self.jpeg_cond:
+            self.jpeg_cond.wait_for(lambda: self.jpeg_seq != after_seq or not self.running, timeout)
+            return self.jpeg, self.jpeg_seq
+
+    def start_stream(self):
+        node = self
+
+        class Handler(BaseHTTPRequestHandler):
+            def log_message(self, *args):          # keep the service log quiet
+                pass
+
+            def do_GET(self):
+                if self.path in ('/', '/index.html'):
+                    body = (b'<!doctype html><html><head><meta charset="utf-8"><title>UAV-ND die camera</title>'
+                            b'<meta name="viewport" content="width=device-width,initial-scale=1"></head>'
+                            b'<body style="margin:0;background:#111;color:#ddd;font-family:sans-serif">'
+                            b'<p style="margin:8px">UAV-ND die camera (live, ~10 fps)</p>'
+                            b'<img src="/stream" style="width:100%;max-width:1280px;display:block"></body></html>')
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'text/html')
+                    self.send_header('Content-Length', str(len(body)))
+                    self.end_headers()
+                    self.wfile.write(body)
+                elif self.path == '/stream':
+                    self.send_response(200)
+                    self.send_header('Content-Type', 'multipart/x-mixed-replace; boundary=frame')
+                    self.send_header('Cache-Control', 'no-cache')
+                    self.end_headers()
+                    with node.jpeg_cond:
+                        node.viewers += 1
+                    seq = -1
+                    try:
+                        while node.running:
+                            jpg, new = node.next_jpeg(seq)
+                            if jpg is None or new == seq:
+                                continue
+                            seq = new
+                            self.wfile.write(b'--frame\r\nContent-Type: image/jpeg\r\nContent-Length: '
+                                             + str(len(jpg)).encode() + b'\r\n\r\n' + jpg + b'\r\n')
+                    except (BrokenPipeError, ConnectionResetError):
+                        pass
+                    finally:
+                        with node.jpeg_cond:
+                            node.viewers -= 1
+                else:
+                    self.send_error(404)
+
+        try:
+            self.httpd = ThreadingHTTPServer((self.stream_bind, self.stream_port), Handler)
+            self.httpd.daemon_threads = True
+        except OSError as e:
+            self.get_logger().warn(f'live stream off: port {self.stream_port}: {e}')
+            return
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        self.get_logger().info(f'live video: http://<orin>:{self.stream_port}/ (Tailscale: http://uav-nd-orin:'
+                               f'{self.stream_port}/)')
 
     def close_video(self):
         if self.writer is not None:
@@ -248,11 +357,16 @@ class DieDetector(Node):
         s = {'ok': not self.problem, 'problem': self.problem, 'target': self.target,
              'camera': self.source, 'camera_fps': round(self.cam_rate, 1), 'detect_hz': round(self.rate, 1),
              'device': self.device, 'height': _r(self.height), 'armed': self.armed,
-             'published': self.n_seen, 'last': last}
+             'published': self.n_seen, 'last': last,
+             'stream_port': self.stream_port if self.httpd else 0, 'viewers': self.viewers}
         self.pub_status.publish(String(data=json.dumps(s)))
 
     def destroy_node(self):
         self.running = False
+        with self.jpeg_cond:
+            self.jpeg_cond.notify_all()
+        if self.httpd is not None:
+            self.httpd.shutdown()
         if self.worker is not None:
             self.worker.join(timeout=2.0)
         self.close_video()
@@ -270,7 +384,7 @@ def main():
     node = DieDetector()
     try:
         rclpy.spin(node)
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, ExternalShutdownException):   # Ctrl-C / SIGTERM from systemd
         pass
     finally:
         node.destroy_node()

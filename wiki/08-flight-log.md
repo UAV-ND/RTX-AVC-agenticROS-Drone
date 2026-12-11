@@ -7,6 +7,7 @@ Positions are the Cube's EKF estimate (what the navigation source believed), not
 
 | Date | What | Result | Data |
 |---|---|---|---|
+| 2026-12-11 | MVP 2 **3 × 3 m grid**, simulator + live-video bench test | SITL: die at a far corner found and centred, hover 2.5 cm mean from the die, RTL 0.8 cm from takeoff ([06](06-simulation.md)). Live MJPEG stream tested with a synthetic camera over the Orin's Tailscale address: ~10 fps at 640 px; detector exits cleanly in 3 s on SIGTERM/SIGINT with a viewer connected. Arducam not plugged in, so not yet tested with the real camera | — |
 | 2026-12-03 | MVP 2 die detector, **bench** (Arducam + YOLO on the Orin, cuVSLAM running, no die in view) | Ultralytics 8.4 / PyTorch 2.15 (CUDA) in `~/yolo_venv`: YOLO `dice_v3` 36–41 ms/frame on the GPU (CPU: 317 ms). Arducam 30 fps at 1920×1200; detector at its 10 Hz cap. GPU 90–94 % busy; cuVSLAM 29.9 → 29.0 Hz, largest gap 67 → 100 ms (OK vs the 1.5 s VIO timeout). On a simulated 3 m frame: all 4 colours found (yellow only 0.31 confidence), red's offset matched the simulator to 1 cm | — |
 | 2026-12-03 | MVP 2 sweep and center, **simulator** | Full mission and die-lost-while-centring both passed; hover 2–3 cm mean from the die, RTL landed ≤ 1 cm from takeoff | [06](06-simulation.md) |
 | 2026-11-22 | Fast 10 m square at 3 m, **simulator** | Cube default speed: peak 3.78 m/s, corners ≤ 7 cm, landed 1 cm from start | [06](06-simulation.md) |

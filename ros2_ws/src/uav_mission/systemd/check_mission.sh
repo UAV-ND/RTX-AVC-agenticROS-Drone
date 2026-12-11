@@ -55,6 +55,9 @@ if os.environ.get('CHECK_DIE'):
               if d['ok'] else f"die detector: {d['problem']}")
         if d.get('last'):
             print(f"        last die seen {d['last']['age_s']} s ago: {d['last']}")
+        if d.get('stream_port'):
+            print(f"        live video: http://uav-nd-orin:{d['stream_port']}/ (Tailscale) or "
+                  f"http://192.168.55.1:{d['stream_port']}/ (USB-C), {d.get('viewers', 0)} watching")
 print('RESULT: MISSION READY (flip ch6 LOW -> HIGH to start)' if not fail else 'RESULT: MISSION NOT READY')
 sys.exit(1 if fail else 0)
 PY

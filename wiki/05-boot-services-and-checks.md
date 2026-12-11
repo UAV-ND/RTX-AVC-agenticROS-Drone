@@ -43,6 +43,9 @@ Environment for all scripts: `uav_env.sh` (ROS domain, workspace, `UAV_MISSION_P
 
 ## Reaching the Orin
 
+Live die-camera video (sweep missions): open `http://<orin address>:8081/` in a browser, e.g.
+`http://192.168.55.1:8081/` over USB-C; see [04](04-missions.md#die-detector-die_detector-mvp-2).
+
 - **USB-C**: `ssh uav-nd-orin@192.168.55.1`. The L4T DHCP lease is 15 s and Windows doesn't renew it →
   give the laptop's USB adapter a **static 192.168.55.2/24** (no gateway).
 - **Wi-Fi** (eduroam): DHCP, address from `hostname -I` on the Orin; changes.
