@@ -1,5 +1,6 @@
-# UAV-ND MVP 2, small grid: take off to 3 m from the CENTER of a 3 m x 3 m area, sweep it looking for the die,
-# center over it, hover 30 s, then RTL (the Cube flies back to the takeoff spot and lands there).
+# UAV-ND MVP 2, small grid: take off to 1.75 m from the CENTER of a 3 m x 3 m area, sweep it looking for the die,
+# center over it, hover 30 s, then RTL (the Cube climbs to RTL_ALT 3 m, flies back to the takeoff spot and
+# lands there).
 # Same mission as sweep_center_vio.yaml (7 m x 7 m), only the search area is smaller.
 # Everything on VIO (EKF source set 2). Overrides mission.yaml defaults.
 #
@@ -11,17 +12,18 @@
 # SEARCH AREA: 3 m x 3 m CENTERED ON THE TAKEOFF SPOT: forward -1.5..+1.5 m, left -1.5..+1.5 m, along the
 # heading at arming. Put the drone in the middle, the die anywhere inside (keep it ~0.5 m clear of the
 # drone's legs).
-# At 3 m the Arducam (82 deg x 57 deg) sees 5.2 m x 3.3 m of ground, so from the middle it already sees
-# almost the whole area, but corners would sit at the image edge. So the drone flies two short lanes, 1.5 m
-# apart: every spot passes close to the middle of the image, whichever way round the camera is mounted.
+# HEIGHT 1.75 m (user, 2026-12-11): the Arducam (82 deg x 57 deg) sees 3.0 m x 1.9 m of ground, and the die
+# is ~1.7x bigger in the image than at 3 m. The two lanes 1.5 m apart still cover the whole area with the
+# narrow 1.9 m side across them (each lane sees 0.95 m either side), whichever way round the camera is
+# mounted, so every spot passes close to the middle of the image.
 # Lanes: forward -1.0 -> +1.0 m at left -0.75 m, then back at left +0.75 m (about 6 m of path in all).
 #
-# Timing at 0.5 m/s: takeoff ~10 s, transit ~3 s, sweep ~10 s, center ~10 s + 5 s, hover 30 s, RTL ~10 s:
+# Timing at 0.5 m/s: takeoff ~6 s, transit ~3 s, sweep ~10 s, center ~10 s + 5 s, hover 30 s, RTL ~10 s:
 # about 1.5 min.
 uav_mission:
   ros__parameters:
     profile: sweep
-    takeoff_alt: 3.0          # m above the ground at arming; also the sweep and hover height
+    takeoff_alt: 1.75         # m above the ground at arming; also the sweep and hover height
     stable_s: 2.0
     alt_tol: 0.3
     vz_tol: 0.2
@@ -34,7 +36,7 @@ uav_mission:
     area_y_max: 0.75
     lane_spacing: 1.5         # m: two lanes, at left -0.75 and +0.75
     transit_speed: 0.5        # m/s
-    sweep_speed: 0.5          # m/s; the die stays in view >= 6 s per pass
+    sweep_speed: 0.5          # m/s; the die stays in view ~4 s per pass at 1.75 m
     max_lead: 1.0
     wp_tol: 0.3
     sweep_end: rtl            # sweep done, no die: RTL

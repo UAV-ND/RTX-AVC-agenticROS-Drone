@@ -22,7 +22,7 @@ It is written for teammates **and for their AI coding agents**: point your agent
 | **Autonomous 3 m square on VIO** (started by RC switch) | **flown 2026-11-19/20: complete success**, corners within 7 cm, landed 3 cm from takeoff |
 | Fast autonomous 10 m square at 3 m (Cube default speed, ~3.8 m/s) | code + simulator done, PR #13; real flights next (1 → 2 m/s → default) |
 | **MVP 2: sweep a 7 × 7 m field, centre on the die, hover 30 s, RTL** | mission + die detector written, unit- and SITL-tested (`mvp-2-sweep-and-center`); detector not yet run on the Arducam; not flown |
-| MVP 2, small grid: 3 × 3 m around the takeoff spot | unit- and SITL-tested 2026-12-11; live die-camera video in a browser (port 8081); not flown |
+| MVP 2, small grid: 3 × 3 m around the takeoff spot, at 1.75 m | unit- and SITL-tested 2026-12-11; live die-camera video in a browser (port 8081); not flown |
 | Dice detection (YOLO, 4 colours) | model `dice_v3` on `main` (#6, #7); in the mission via `die_detector` (MVP 2) |
 
 ## Pages

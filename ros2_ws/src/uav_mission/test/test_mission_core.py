@@ -581,6 +581,7 @@ def test_unknown_path_mode_refused():
 def test_sweep_center_3m_config_finds_die_anywhere_in_the_small_grid():
     cfg, p, lim = _load_cfg('sweep_center_3m_vio.yaml')
     assert p.profile == 'sweep' and p.center_end == 'hover_rtl' and p.require_vio
+    assert p.takeoff_alt == 1.75
     # 3 m x 3 m area centred on takeoff (-1.5..1.5 both ways); the drone's lanes stay inside it
     assert -1.5 < p.area_x_min < p.area_x_max < 1.5 and -1.5 < p.area_y_min < p.area_y_max < 1.5
     # every spot of the area comes within the camera's narrow half-footprint at 3 m, both mountings
