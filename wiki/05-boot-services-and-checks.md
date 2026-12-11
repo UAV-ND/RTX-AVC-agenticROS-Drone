@@ -43,10 +43,27 @@ Environment for all scripts: `uav_env.sh` (ROS domain, workspace, `UAV_MISSION_P
 
 ## Reaching the Orin
 
-- **USB-C**: `ssh uav-nd-orin@192.168.55.1`. The L4T DHCP lease is 15 s and Windows doesn't renew it →
-  give the laptop's USB adapter a **static 192.168.55.2/24** (no gateway).
-- **Wi-Fi** (eduroam): DHCP, address from `hostname -I` on the Orin; changes.
-- **Bluetooth PAN**: `orin_setup/bluetooth_ssh/` (169.254.77.1). Written, not yet installed.
+| Link | Command | Needs | Use it for |
+|---|---|---|---|
+| **Tailscale** | `ssh uav-nd-orin@uav-nd-orin` (or the Orin's `100.x.y.z` from `tailscale ip -4`) | internet on the Orin **and** the laptop; Tailscale app on the laptop, logged in to the tailnet the Orin is on (or the device shared with you) | everyday and remote access; fixed name wherever the Orin's Wi-Fi is |
+| **USB-C cable** | `ssh uav-nd-orin@192.168.55.1` | a **data** USB-C cable into the Orin's USB-C (flashing) port; laptop adapter set to **192.168.55.2/24** | the backup that always works, e.g. at the field with no network |
+| **Bluetooth** | `ssh uav-nd-orin@169.254.77.1` | pairing once (`orin_setup/bluetooth_ssh/README.md`) | no network and no cable; ~10 m, slow, ground only (2.4 GHz like the RC link) |
+| Wi-Fi direct | `ssh uav-nd-orin@<address>` | same network; address from `hostname -I`, changes | — prefer Tailscale |
+
+Tailscale (installed 2026-12-10): `tailscaled` starts at boot. On the Orin: `tailscale status`, `tailscale ip -4`.
+The health warning "enabling connmark rules … missing kernel module" is harmless: the Jetson kernel lacks a
+firewall module that only exit-node / subnet-routing features use. To give a teammate access, share the
+machine from the Tailscale admin console (Machines → uav-nd-orin → Share).
+
+USB-C troubleshooting (Windows):
+- **No new adapter appears in `Get-NetAdapter` when you plug in** → the cable is charge-only (2026-12-10: swapping
+  the cable fixed it). On the Orin, `cat /sys/class/udc/*/state` shows `configured` when a laptop has connected.
+- **Adapter appears but SSH times out** → set the fixed address (the L4T DHCP lease is 15 s and Windows doesn't
+  renew it): `New-NetIPAddress -InterfaceAlias "<adapter>" -IPAddress 192.168.55.2 -PrefixLength 24` (admin PowerShell).
+- **A VPN (e.g. Cisco AnyConnect) is connected** → it can block local networks; disconnect it for the USB-C link.
+
+Bluetooth status: the access point (`uav-bt-nap`, bridge `pan0` at 169.254.77.1) is installed and running;
+no laptop paired yet.
 - Cube USB: use port 1-2.4 (1-2.3 failed to enumerate). ModemManager is disabled (it grabbed the Cube's port).
   Don't send `reboot` to the Cube over MAVLink (USB lockup once); replug instead. The mission service
   notices a replug and restarts the link within ~10 s.

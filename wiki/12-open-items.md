@@ -27,7 +27,7 @@ Update this list when something is done or found. Dates are when it was raised.
 | 2026-11-19 | Cube `.BIN` for the first autonomous square not collected |
 | 2026-11-17 | ARK Flow / rangefinder position offsets (FLOW_POS_*, RNGFND1_POS_*) not measured |
 | 2026-11-17 | Orin in 25 W mode with dynamic clocks; pinning clocks might steady cuVSLAM rate (untested) |
-| 2026-11-18 | Bluetooth SSH written (`orin_setup/bluetooth_ssh/`), not installed or tested |
+| 2026-11-18 | Bluetooth SSH access point installed and running (`uav-bt-nap`, 169.254.77.1); no laptop paired or tested yet. Low priority now that Tailscale + USB-C work (2026-12-10) |
 | 2026-11-08 | Orin has no RTC battery: clock reads 1969 without network |
 | — | `packages/ros-camera/src/vio/CLAUDE.md` describes the OpenVINS era and is partly outdated; the wiki is current |
 | — | Root `CLAUDE.md` / `AGENTS.md` describe upstream Synapse (ground robot), not the drone |
