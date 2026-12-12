@@ -3,7 +3,7 @@ Description=UAV-ND flight stack: MAVROS + VIO bridge + mission + RC ch6 start tr
 # Runs INSTEAD of uav-fclink: the mission (params in uav_env.sh) waits for the pilot's ch6 LOW->HIGH.
 After=uav-cuvslam.service
 Wants=uav-cuvslam.service
-# Both start MAVROS on the Cube's one USB port: only one of them may run.
+# Both start MAVROS on the Cube's one link port (/dev/ttyPixhawk): only one of them may run.
 Conflicts=uav-fclink.service
 
 [Service]

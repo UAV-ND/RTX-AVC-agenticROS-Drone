@@ -58,7 +58,7 @@ from the takeoff point. Next: the fast 10 m square at 3 m (Part G), stepping the
 - [ ] **D435i** firmly mounted. Nothing (props, cables, landing gear) in front of the lenses. Lens clean.
 - [ ] Camera USB cable in the **USB 3** port and strain-relieved.
 - [ ] **ARK Flow** lens (bottom) clean and unobstructed.
-- [ ] Cube USB cable to the Orin firmly in. On the Orin it should be port 1-2.4; **don't use port 1-2.3**, which is faulty.
+- [ ] Cube TELEM2 cable and the FTDI adapter firmly in; adapter plugged into the Orin (`ls -l /dev/ttyPixhawk` must exist).
 - [ ] Orin powered from the drone's power system (not the wall).
 
 ### B2. Mark the takeoff spot
@@ -71,7 +71,7 @@ from the takeoff point. Next: the fast 10 m square at 3 m (Part G), stepping the
   `sudo systemctl restart uav-cuvslam`, wait about 1 minute, then run `check_cuvslam.sh` (B4).
 
 ### B3. Check the Cube's parameters
-The checker needs the Cube's USB port, which the mission service holds. Stop the service, check, start it again:
+The checker needs the Cube link (`/dev/ttyPixhawk`), which the mission service holds. Stop the service, check, start it again:
 ```bash
 sudo systemctl stop uav-mission
 ~/mav_venv/bin/python ~/Documents/uav-nd/agenticROS-Drone/packages/ros-camera/src/vio/check_cube_params.py

@@ -69,7 +69,7 @@ flowchart LR
   CAM --> VSLAM --> BRIDGE --> MAVROS
   MISSION --> GNC --> MAVROS
   AGENT -. "start / abort" .-> MISSION
-  MAVROS == "USB · MAVLink" ==> EKF
+  MAVROS == "TELEM2 · MAVLink" ==> EKF
   MAVROS ==> CTRL
   FLOW == "CAN" ==> EKF
   EKF --> CTRL

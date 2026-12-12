@@ -1,18 +1,18 @@
 #!/bin/bash
-# uav-mission.service: MAVROS (Cube over USB, WITH command plugins) + VIO bridge + fc_status + mission
+# uav-mission.service: MAVROS (Cube over TELEM2, WITH command plugins) + VIO bridge + fc_status + mission
 # node + RC trigger + a flight-log recorder. Mission parameters: $UAV_MISSION_PARAMS (uav_env.sh).
 #
 # Nothing flies until the pilot flips ch6 LOW -> HIGH AND the mission's preflight checks pass
 # (FC link, EKF position, battery, VIO healthy and EKF on source set 2). ch6 back to LOW in flight
 # = abort (lands). Any flight-mode change on the transmitter takes over from the mission.
 #
-# Runs INSTEAD of uav-fclink (both need the Cube's one USB port; the units conflict).
+# Runs INSTEAD of uav-fclink (both need the Cube's one link port; the units conflict).
 source "$(dirname "$(readlink -f "$0")")/uav_env.sh"
 log_service_to_file mission    # also log to ~/flight_logs/boot####_.../mission.log
 # Job control: without it, bash starts background programs with Ctrl-C (SIGINT) ignored, so they
 # could not be stopped cleanly and the recording would be cut off.
 set -m
-CUBE=/dev/serial/by-id/usb-Hex_ProfiCNC_CubeOrange_440045001451303437363830-if00
+CUBE=$UAV_FC_DEV    # TELEM2 via the FTDI adapter (uav_env.sh)
 
 if pgrep -f '^/opt/ros/jazzy/lib/mavros/mavros_node' >/dev/null; then
     echo "ERROR: MAVROS is already running (another terminal, or uav-fclink.service). Stop it first."
@@ -21,16 +21,16 @@ fi
 echo "mission parameters: $UAV_MISSION_PARAMS"
 grep -E '^\s*(profile|square_side|takeoff_alt|path_speed):' "$UAV_MISSION_PARAMS" | sed 's/^ */  /'
 
-echo "waiting for the Cube on USB..."
+echo "waiting for the Cube link ($CUBE)..."
 for ((i = 0; i < 120; i += 2)); do [ -e $CUBE ] && break; sleep 2; done
-[ -e $CUBE ] || { echo "ERROR: Cube not found on USB ($CUBE)"; exit 1; }
+[ -e $CUBE ] || { echo "ERROR: Cube link not found ($CUBE: FTDI adapter plugged in? udev rule installed?)"; exit 1; }
 dev=$(readlink -f $CUBE)
 if command -v fuser >/dev/null && fuser "$dev" >/dev/null 2>&1; then
     echo "ERROR: $dev is in use by another program (MAVProxy? check_cube_params.py?): $(fuser "$dev" 2>&1)"
     exit 1
 fi
 ino=$(stat -L -c %i $CUBE)
-echo "Cube at $dev"
+echo "Cube link at $dev, fcu_url $UAV_FCU_URL"
 wait_for_topic /visual_slam/tracking/odometry 240 \
     || echo "cuVSLAM not up yet; starting anyway (preflight refuses to start until VIO is healthy)"
 
@@ -47,7 +47,7 @@ ls -1d $UAV_LOG_ROOT/run[0-9][0-9][0-9][0-9]_*_mission 2>/dev/null | sort | head
 DIE=false
 grep -qE '^\s*profile:\s*sweep' "$UAV_MISSION_PARAMS" && DIE=true
 echo "die detector: $DIE"
-ros2 launch uav_mission mission.launch.py bridge:=true rc_trigger:=true rc_channel:=$UAV_RC_CHANNEL \
+ros2 launch uav_mission mission.launch.py fcu_url:=$UAV_FCU_URL bridge:=true rc_trigger:=true rc_channel:=$UAV_RC_CHANNEL \
     params:=$UAV_MISSION_PARAMS die_detector:=$DIE die_record_dir:=$LOG &
 LAUNCH=$!
 sleep 10
@@ -67,12 +67,15 @@ stop() {   # recorder first (closes the bag), then MAVROS + bridge + mission
 }
 trap 'stop; exit 0' TERM INT
 
-# Watchdog: MAVROS does not notice when the Cube is unplugged/power-cycled and keeps a dead port.
-# If the Cube disappears or comes back as a new device, exit so systemd restarts the stack.
+# Watchdog: MAVROS does not notice when its serial device is unplugged and keeps a dead port.
+# On TELEM2 the device is the FTDI adapter (powered by the Orin), so this catches the adapter being
+# unplugged, NOT a Cube reboot/power-cycle: the port stays open and MAVROS should resume when the
+# Cube talks again. TODO(verify) on the bench: reboot the Cube, /mavros/state connected comes back.
+# If the adapter disappears or comes back as a new device, exit so systemd restarts the stack.
 while kill -0 $LAUNCH 2>/dev/null; do
     sleep 2
     if [ ! -e $CUBE ] || [ "$(stat -L -c %i $CUBE 2>/dev/null)" != "$ino" ]; then
-        echo "Cube disconnected or re-plugged: restarting the mission stack"
+        echo "Cube link adapter disconnected or re-plugged: restarting the mission stack"
         stop; exit 3
     fi
 done

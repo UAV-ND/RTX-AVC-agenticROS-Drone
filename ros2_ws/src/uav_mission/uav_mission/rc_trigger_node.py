@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Start / abort the mission from an RC switch (default ch6). Logic in rc_trigger_core.py.
 
-Subscribes  /mavros/rc/in          (needs SR0_RC_CHAN > 0 on the Cube)
+Subscribes  /mavros/rc/in          (needs SR2_RC_CHAN > 0 on the Cube, TELEM2 link)
             /uav/mission/state     (JSON, to know whether the mission is flying)
 Calls       /uav/mission/start, /uav/mission/abort   (std_srvs/Trigger), like an operator would
 Publishes   /uav/rc_trigger/status (std_msgs/String, 1 Hz)

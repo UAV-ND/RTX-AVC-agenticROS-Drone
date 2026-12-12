@@ -3,30 +3,30 @@
 # + a small data recorder. The Jetson cannot arm, change mode or write parameters with this.
 # Can also be run by hand in a terminal when the service is not installed (Ctrl-C stops it).
 #
-# The Cube owns one USB port: stop this service before using MAVProxy, Mission Planner over USB
-# or check_cube_params.py on the Orin:   sudo systemctl stop uav-fclink
+# One process at a time can own the Cube link port: stop this service before using MAVProxy,
+# mav_link_check.py or check_cube_params.py on the Orin:   sudo systemctl stop uav-fclink
 source "$(dirname "$(readlink -f "$0")")/uav_env.sh"
 log_service_to_file fclink     # also log to ~/flight_logs/boot####_.../fclink.log
 # Job control: without it, bash starts background programs with Ctrl-C (SIGINT) ignored, so they
 # could not be stopped cleanly and the recording would be cut off.
 set -m
-CUBE=/dev/serial/by-id/usb-Hex_ProfiCNC_CubeOrange_440045001451303437363830-if00
+CUBE=$UAV_FC_DEV    # TELEM2 via the FTDI adapter (uav_env.sh)
 
 if pgrep -f '^/opt/ros/jazzy/lib/mavros/mavros_node' >/dev/null; then
     echo "ERROR: MAVROS is already running (another terminal, or uav-mission.service). Stop it first."
     exit 1
 fi
 
-echo "waiting for the Cube on USB..."
+echo "waiting for the Cube link ($CUBE)..."
 for ((i = 0; i < 120; i += 2)); do [ -e $CUBE ] && break; sleep 2; done
-[ -e $CUBE ] || { echo "ERROR: Cube not found on USB ($CUBE)"; exit 1; }
+[ -e $CUBE ] || { echo "ERROR: Cube link not found ($CUBE: FTDI adapter plugged in? udev rule installed?)"; exit 1; }
 dev=$(readlink -f $CUBE)
 if command -v fuser >/dev/null && fuser "$dev" >/dev/null 2>&1; then
     echo "ERROR: $dev is in use by another program (MAVProxy? check_cube_params.py?): $(fuser "$dev" 2>&1)"
     exit 1
 fi
 ino=$(stat -L -c %i $CUBE)
-echo "Cube at $dev"
+echo "Cube link at $dev, fcu_url $UAV_FCU_URL"
 
 # The bridge needs cuVSLAM; it waits by itself, but say so if VIO isn't up yet.
 ros2 topic list 2>/dev/null | grep -qx /visual_slam/tracking/odometry \
@@ -42,7 +42,7 @@ mkdir -p "$LOG"
 # (e.g. 2026-11-18_outdoor_vio_flight) don't match run*_fclink and are never deleted.
 ls -1d $UAV_LOG_ROOT/run[0-9][0-9][0-9][0-9]_*_fclink 2>/dev/null | sort | head -n -40 | xargs -r rm -rf
 
-ros2 launch uav_vio fc_link.launch.py bridge:=true &
+ros2 launch uav_vio fc_link.launch.py bridge:=true fcu_url:=$UAV_FCU_URL &
 LAUNCH=$!
 sleep 8
 ros2 bag record -s mcap -o "$LOG/bag" \
@@ -58,12 +58,15 @@ stop() {   # recorder first (closes the bag), then MAVROS + bridge
 }
 trap 'stop; exit 0' TERM INT
 
-# Watchdog: MAVROS does not notice when the Cube is unplugged/power-cycled and keeps a dead port.
-# If the Cube disappears or comes back as a new device, exit so systemd restarts the link.
+# Watchdog: MAVROS does not notice when its serial device is unplugged and keeps a dead port.
+# On TELEM2 the device is the FTDI adapter (powered by the Orin), so this catches the adapter being
+# unplugged, NOT a Cube reboot/power-cycle: the port stays open and MAVROS should resume when the
+# Cube talks again. TODO(verify) on the bench: reboot the Cube, /mavros/state connected comes back.
+# If the adapter disappears or comes back as a new device, exit so systemd restarts the link.
 while kill -0 $LAUNCH 2>/dev/null; do
     sleep 2
     if [ ! -e $CUBE ] || [ "$(stat -L -c %i $CUBE 2>/dev/null)" != "$ino" ]; then
-        echo "Cube disconnected or re-plugged: restarting the link"
+        echo "Cube link adapter disconnected or re-plugged: restarting the link"
         stop; exit 3
     fi
 done

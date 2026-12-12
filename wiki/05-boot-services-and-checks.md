@@ -47,6 +47,8 @@ Environment for all scripts: `uav_env.sh` (ROS domain, workspace, `UAV_MISSION_P
   give the laptop's USB adapter a **static 192.168.55.2/24** (no gateway).
 - **Wi-Fi** (eduroam): DHCP, address from `hostname -I` on the Orin; changes.
 - **Bluetooth PAN**: `orin_setup/bluetooth_ssh/` (169.254.77.1). Written, not yet installed.
-- Cube USB: use port 1-2.4 (1-2.3 failed to enumerate). ModemManager is disabled (it grabbed the Cube's port).
-  Don't send `reboot` to the Cube over MAVLink (USB lockup once); replug instead. The mission service
-  notices a replug and restarts the link within ~10 s.
+- Cube link (since 2026-12-12): Cube TELEM2 → FTDI adapter → `/dev/ttyPixhawk` (udev rule
+  `99-pixhawk.rules`), 921600, RTS/CTS; set in `uav_env.sh` (`UAV_FC_DEV` / `UAV_FC_BAUD` / `UAV_FC_HWFC`).
+  The Cube's micro-USB is no longer connected. ModemManager is removed. The old USB lockup on a MAVLink
+  `reboot` is untested on TELEM2 (TODO(verify)). The FTDI adapter is powered by the Orin, so a Cube reboot
+  doesn't remove the device; the service watchdog only catches the adapter being unplugged.

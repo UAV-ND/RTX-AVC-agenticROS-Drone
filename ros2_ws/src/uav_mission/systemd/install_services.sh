@@ -25,7 +25,7 @@ if [ $mode = uninstall ]; then
 fi
 for u in $UNITS; do install -m 644 "$D/$u" /etc/systemd/system/$u; done
 systemctl daemon-reload
-# mission and fclink both need the Cube's USB port: enabling one disables the other at boot.
+# mission and fclink both need the Cube's link port (/dev/ttyPixhawk): enabling one disables the other at boot.
 case " $names " in
     *" mission "*) if [ -f /etc/systemd/system/uav-fclink.service ]; then
                        systemctl disable --now uav-fclink.service || true

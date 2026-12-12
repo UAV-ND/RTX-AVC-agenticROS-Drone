@@ -11,10 +11,11 @@
 #
 # HOW TO LOAD (it needs two passes: VISO_* settings only appear after VISO_TYPE=1 and a reboot)
 #   Mission Planner: Config > Full Parameter List > Load from file > this file > Write Params.
-#                    Unplug/replug the Cube, then load + Write Params again.
-#   MAVProxy on the Orin (stop MAVROS first):
-#     ~/mav_venv/bin/mavproxy.py --master=/dev/serial/by-id/usb-Hex_ProfiCNC_CubeOrange_440045001451303437363830-if00
-#     param load <path>/cube_gps_denied.parm      (then exit, unplug/replug USB, repeat once)
+#                    Power-cycle the Cube, then load + Write Params again.
+#   MAVProxy on the Orin (sudo systemctl stop uav-mission first):
+#     ~/mav_venv/bin/mavproxy.py --master=/dev/ttyPixhawk --baud=921600 --rtscts
+#     param load <path>/cube_gps_denied.parm      (then exit, power-cycle the Cube, repeat once;
+#     MAVProxy sets all SR2_* to 4 Hz in RAM until that power-cycle)
 #   "not found" for VISO_* on the first pass is expected.
 # CHECK AFTERWARDS (read-only; stop MAVROS first):
 #   ~/mav_venv/bin/python check_cube_params.py           -> must end "ALL CRITICAL PARAMETERS MATCH"
@@ -76,9 +77,9 @@ FLOW_TYPE,6
 FLOW_FXSCALER,-85
 FLOW_FYSCALER,0
 FLOW_ORIENT_YAW,0
-FLOW_POS_X,0
-FLOW_POS_Y,0
-FLOW_POS_Z,0
+# FLOW_POS_* / RNGFND1_POS_* are measured mounting offsets (like INS_POS*_*): set in Mission Planner,
+# not here, so loading this file never undoes them. 2026-12-12 Cube: X 0.1 / Y 0 / Z 0.1 (ARK Flow is
+# 100 mm in front of center, +X forward; Z 0.1 = 100 mm below, TODO(verify) by measurement).
 # ===== ARK Flow rangefinder (downward) =====
 RNGFND1_TYPE,24
 RNGFND1_ORIENT,25
@@ -87,11 +88,16 @@ RNGFND1_MAX_CM,3000
 RNGFND1_GNDCLEAR,14
 # ===== Return-to-launch height (indoor gym): 3 m =====
 RTL_ALT,300
-# ===== Telemetry to the Jetson on USB (SERIAL0): MAVROS needs these streams, in Hz =====
-# position 10, attitude 10, status 2, RC channels 5 (ch6 mission switch), VFR/other 2
-SR0_POSITION,10
-SR0_EXTRA1,10
-SR0_EXT_STAT,2
-SR0_RC_CHAN,5
-SR0_EXTRA2,2
-SR0_EXTRA3,2
+# ===== Jetson link: TELEM2 (SERIAL2) -> FTDI -> Orin /dev/ttyPixhawk, 921600, RTS/CTS (since 2026-12-12) =====
+SERIAL2_PROTOCOL,2
+SERIAL2_BAUD,921
+BRD_SER2_RTSCTS,1
+# MAVROS needs these streams on TELEM2, in Hz: position 10, attitude 10, status 2, RC channels 5
+# (ch6 mission switch), VFR/other 2. 4 Hz is too slow for the mission's pose_timeout_s 0.5.
+# (SR0_* = USB, no longer used by the Jetson.)
+SR2_POSITION,10
+SR2_EXTRA1,10
+SR2_EXT_STAT,2
+SR2_RC_CHAN,5
+SR2_EXTRA2,2
+SR2_EXTRA3,2
