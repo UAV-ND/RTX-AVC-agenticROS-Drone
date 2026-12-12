@@ -67,3 +67,7 @@ skills/
 # CLI scaffold templates (shipped in npm package)
 !packages/synapse-cli/templates/
 !packages/synapse-cli/templates/**
+
+# graphify: only the report is shared
+graphify-out/*
+!graphify-out/GRAPH_REPORT.md

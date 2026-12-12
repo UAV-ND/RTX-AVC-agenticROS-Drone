@@ -14,6 +14,12 @@
 >    (`gh pr list --state merged`) with the changelog; squash merges don't show in `git log --merges`. If anything merged without its wiki update (e.g. a teammate's PR),
 >    open a follow-up wiki PR right away.
 > 3. Details: [`wiki/10-development-process.md`](wiki/10-development-process.md#updating-the-wiki).
+>
+> **Agent tools.** For questions about how the code and docs connect, read
+> [`graphify-out/GRAPH_REPORT.md`](graphify-out/GRAPH_REPORT.md) first (a map of modules and links, built from
+> `main`; it may lag recent commits, so check the code before acting on it). With graphify installed, build the graph locally
+> (`graphify update .`) and use `graphify query "<question>"`. Decisions the team needs go in the wiki, not only in claude-mem.
+> Details: [`wiki/10-development-process.md`](wiki/10-development-process.md#agent-tools-graphify-and-claude-mem).
 
 ## What this is
 

@@ -89,3 +89,19 @@ follow-up PR that updates the wiki for it.
 
 Keep pages short and factual, with dates (YYYY-MM-DD) and numbers. Link to code paths instead of copying code.
 The flight-day checklist's master copy is `wiki/flight-day-checklist.md`; print from it.
+
+## Agent tools: graphify and claude-mem
+
+**graphify** builds a knowledge graph of the repo (code + docs). Only `graphify-out/GRAPH_REPORT.md` is committed
+(a markdown map of modules and how they connect); the rest of `graphify-out/` is local (`.gitignore`). What it scans is set
+in `.graphifyignore` (skips `install/`, `log/`, `build/`, images, lockfiles).
+- Anyone (any agent, no install) can read `GRAPH_REPORT.md`. It records the commit it was built from.
+- Rebuild **only on `main`, after merges**, in its own small PR, never in feature PRs (the report changes a lot
+  on each rebuild, so two PRs touching it conflict). Owner for now: Minjae.
+- `graphify update .` re-extracts code for free; doc changes need `/graphify . --update` in Claude Code (uses tokens).
+- Install (optional, for `graphify query`): `uv tool install graphifyy`, then `graphify install --platform claude`
+  (or `codex`); the graph itself (`graph.json`, 7 MB) is built locally, not committed.
+
+**claude-mem** is a personal memory plugin for Claude Code. Its database is per user (`~/.claude-mem/`) and
+holds all your prompts, so it is **never committed**. Use it to recall your own past work; anything the team
+needs goes in the wiki.
