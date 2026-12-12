@@ -11,7 +11,8 @@ Agents may *read* and *check* parameters, and propose changes for a human to mak
 |---|---|
 | `cube_gps_denied.parm` | **The GPS-denied overlay**: VIO/EKF source sets, stream rates, RTL_ALT etc. No calibration or flight modes. Load in Mission Planner in **two passes** (VISO_* appear only after VISO_TYPE=1 and a reboot) |
 | `cube_known_good_2026-11-09.parm` | Full backup of a known-good configuration |
-| `check_cube_params.py` | **Read-only** checker: compares the live Cube (or a log's PARM dump) against `cube_gps_denied.parm`. Needs the USB port free: `sudo systemctl stop uav-mission` first, start it again after |
+| `cube_backup_2026-12-12.parm` | Mission Planner export after the TELEM2 move (backup, **not** known-good; don't load it to fix settings) |
+| `check_cube_params.py` | **Read-only** checker: compares the live Cube (or a log's PARM dump) against `cube_gps_denied.parm`. Reads over TELEM2 (`/dev/ttyPixhawk`, 921600, RTS/CTS), so the port must be free: `sudo systemctl stop uav-mission` first, start it again after |
 | `uavnd_gps_denied_stage1.parm` | Older ARK-Flow-only stage-1 file |
 
 ```bash
@@ -35,7 +36,8 @@ Planner. When that happens the EKF ignores VIO while the Orin side looks healthy
 | RC5_OPTION | 153 (arm/disarm) | SF switch |
 | FLTMODE_CH / FLTMODE1–6 | 9 / STABILIZE, ALT_HOLD, LOITER, LAND, STABILIZE, STABILIZE | flight-mode switch (set by the team 2026-11-17; not in the overlay file) |
 | RTL_ALT | 300 (3 m) | default 15 m is far too high indoors |
-| SR0_POSITION / EXTRA1 / RC_CHAN / others | 10 / 10 / 5 / 2 Hz | MAVROS needs streams over USB (0 = heartbeat only, no RC, no position) |
+| SERIAL2_PROTOCOL / BAUD, BRD_SER2_RTSCTS | 2 / 921 / 1 | TELEM2 link to the Orin (since 2026-12-12) |
+| SR2_POSITION / EXTRA1 / RC_CHAN / others | 10 / 10 / 5 / 2 Hz | MAVROS needs streams on TELEM2 (0 = heartbeat only, no RC, no position). `SR0_*` (USB) no longer matters on the drone; SITL still uses it |
 | WPNAV_SPEED / WPNAV_ACCEL | 1000 / 250 (defaults) | **kept at default**: the fast square flies at the Cube's default speed |
 | FS_EKF_ACTION / THRESH | 1 / 0.8 (read back 2026-11-09) | EKF failsafe → LAND |
 | BATT_LOW_VOLT | 10.5 | **wrong for 6S**; open item for the EE team |

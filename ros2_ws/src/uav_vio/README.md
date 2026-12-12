@@ -3,7 +3,7 @@
 GPS-denied VIO for the UAV-ND drone (ArduCopter 4.6 on Cube Orange, Jetson Orin Nano, ROS 2 Jazzy).
 
 ```
-D435i ─► cuVSLAM (Docker) ─► vio_mavros_bridge ─► MAVROS ─► USB ─► Cube Orange ─► EKF3 source set 2
+D435i ─► cuVSLAM (Docker) ─► vio_mavros_bridge ─► MAVROS ─► TELEM2 (FTDI, /dev/ttyPixhawk) ─► Cube Orange ─► EKF3 source set 2
                                                     ARK Flow (CAN) ─────────────► EKF3 source set 1
                                                     RC ch10 (RC10_OPTION 90) selects the set
 ```
@@ -34,7 +34,7 @@ mode or write FC parameters. FC parameters are set by a human in Mission Planner
 ## Before flight (open items)
 
 - Measure the D435i offset from CG and its down-tilt on the airframe; set `cam_*` in `config/vio_bridge.yaml` (current values are placeholders).
-- `SR0_*` stream rates must be set (by a human) for `/mavros/rc/in`, local position etc. over USB.
+- `SR2_*` stream rates (TELEM2) must be set (by a human) for `/mavros/rc/in`, local position etc.
 - Vibration test (motors on, tied down), then pilot-flown Loiter on set 1 → switch to set 2 in the air.
 
 ## Tests

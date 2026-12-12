@@ -4,6 +4,8 @@
 > drone's architecture, missions, flight procedures, rules for agents and the latest status. The rest of this
 > file describes the upstream Corebrum Synapse project (ground robots), not the drone.
 >
+> **Competition rules:** read [`wiki/13-competition.md`](wiki/13-competition.md) before working on drone code.
+>
 > **Keep the wiki current with `main` (required).** Teammates point their agents at the wiki, so it must match
 > what is merged:
 > 1. **Every PR into `main` includes its wiki update**: the affected wiki page(s), a dated line in

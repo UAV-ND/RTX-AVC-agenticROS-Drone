@@ -10,7 +10,7 @@ Subscribes  /mavros/state               (mavros_msgs/State: connected, armed, mo
 Publishes   /uav/fc_status              (std_msgs/String JSON, 1 Hz)
 
 Logs a warning whenever the warning set changes, e.g. EKF on source set 2 while the bridge is in
-HOLD. Note: /mavros/rc/in only updates if the Cube streams RC_CHANNELS (SR0_RC_CHAN > 0).
+HOLD. Note: /mavros/rc/in only updates if the Cube streams RC_CHANNELS (SR2_RC_CHAN > 0 on the TELEM2 link).
 """
 import json
 

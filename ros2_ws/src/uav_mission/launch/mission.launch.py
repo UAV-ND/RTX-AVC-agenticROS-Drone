@@ -1,7 +1,7 @@
 # UAV-ND MVP mission: MAVROS (with command plugins) + fc_status + mission node (+ optional VIO bridge).
 #
 #   ros2 launch uav_mission mission.launch.py fcu_url:=udp://:14550@     # ArduPilot SITL
-#   ros2 launch uav_mission mission.launch.py bridge:=true               # real Cube over USB + VIO
+#   ros2 launch uav_mission mission.launch.py bridge:=true               # real Cube over TELEM2 + VIO
 #   ... fake_die:=true die_x:=4.0 die_y:=4.0                             # SITL: simulated die detector
 #   ... die_detector:=true                                                # real Arducam + YOLO (params file's die_detector:)
 #       Ultralytics comes from the venv in die_venv (default ~/yolo_venv), added to this node's path only,
@@ -25,8 +25,7 @@ def generate_launch_description():
     vio = get_package_share_directory('uav_vio')
     mission_cfg = os.path.join(get_package_share_directory('uav_mission'), 'config', 'mission.yaml')
     return LaunchDescription([
-        DeclareLaunchArgument('fcu_url', default_value=
-                              '/dev/serial/by-id/usb-Hex_ProfiCNC_CubeOrange_440045001451303437363830-if00:115200'),
+        DeclareLaunchArgument('fcu_url', default_value='serial-hwfc:///dev/ttyPixhawk:921600'),  # TELEM2 (FTDI)
         DeclareLaunchArgument('bridge', default_value='false'),
         DeclareLaunchArgument('params', default_value=mission_cfg),
         DeclareLaunchArgument('fake_die', default_value='false'),

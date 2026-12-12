@@ -13,8 +13,8 @@ take off to 3 m → transit → grid sweep → centre over a coloured die → la
 
 | Part | What |
 |---|---|
-| Airframe | Tarot 650 quad, 6S LiPo (Zeee 6000 mAh), X4110S KV400 motors. Overpowered: hover throttle ~16%, ~12.5 A |
-| Flight controller | **Cube Orange, ArduCopter 4.6.3**, USB to the Orin (MAVLink via MAVROS) |
+| Airframe | Tarot 650 quad, 6S LiPo (Zeee 6000 mAh), X4110S KV400 motors. Heavier since November: learned `MOT_THST_HOVER` 0.43 (2026-12-12; was ~16 %, ~12.5 A on 2026-11-13) |
+| Flight controller | **Cube Orange, ArduCopter 4.6.3**, TELEM2 → FTDI → `/dev/ttyPixhawk` on the Orin, 921600 with RTS/CTS (MAVLink via MAVROS) |
 | Companion computer | **Jetson Orin Nano**, Ubuntu 24.04, ROS 2 Jazzy, JetPack 7 (R39), 25 W mode |
 | Primary GPS-denied sensor | **ARK Flow** (optical flow + rangefinder) on the Cube's CAN1 (DroneCAN), straight into EKF3 |
 | VIO camera | **Intel RealSense D435i**, USB 3, 30 fps, IR emitter off; mounted 134 mm forward, 110 mm below the Cube centre, ~0.6° up |
@@ -29,7 +29,7 @@ The Cube's EKF3 has **source sets**. We use two, never fused at the same time:
 flowchart LR
   FLOW["ARK Flow<br/>optical flow + rangefinder"] -- "CAN" --> S1
   CAM["D435i"] --> VS["cuVSLAM"] --> BR["vio_mavros_bridge<br/>mount, gates"] --> MR["MAVROS"]
-  MR -- "USB · ODOMETRY" --> S2
+  MR -- "TELEM2 · ODOMETRY" --> S2
   subgraph CUBE["Cube Orange · EKF3"]
     S1["Source set 1<br/>ARK Flow"]
     S2["Source set 2<br/>ExternalNav = VIO"]

@@ -7,7 +7,7 @@ flowchart LR
   CAM["D435i<br/>IR stereo 848x480 @ 30 fps<br/>IMU, emitter off"] -- "infra1 · infra2 · imu" --> CUV["cuVSLAM 4.6<br/>Docker uavnd/cuvslam:4.6<br/>~26-30 Hz"]
   CUV -- "/visual_slam/tracking/odometry" --> BR["vio_mavros_bridge<br/>camera to body mount<br/>gravity-aligned world, gates"]
   BR -- "/mavros/odometry/out" --> MR["MAVROS"]
-  MR -- "MAVLink ODOMETRY · USB" --> EKF["Cube EKF3<br/>ExternalNav, set 2"]
+  MR -- "MAVLink ODOMETRY · TELEM2" --> EKF["Cube EKF3<br/>ExternalNav, set 2"]
   BR -- "/vio_bridge/status" --> FCS["fc_status"]
   FCS -- "/uav/fc_status" --> USE["check scripts,<br/>uav_mission"]
 ```

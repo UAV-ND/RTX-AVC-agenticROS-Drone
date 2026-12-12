@@ -41,7 +41,7 @@ def check(ok, msg):
     print(f"  {'PASS' if ok else 'FAIL'}  {msg}"); fail |= not ok
 st = last.get('state')
 check(st is not None and st.connected, 'MAVROS connected to the Cube' if st else 'no /mavros/state (MAVROS not running?)')
-check(c['imu'] / T >= 5, f"Cube attitude {c['imu']/T:.1f} Hz (need >= 5; 0 = SR0_* stream rates wrong)")
+check(c['imu'] / T >= 5, f"Cube attitude {c['imu']/T:.1f} Hz (need >= 5; 0 = SR2_* (TELEM2) stream rates wrong)")
 check(c['pose'] / T >= 5, f"Cube local position {c['pose']/T:.1f} Hz (need >= 5)")
 rc = last.get('rc'); ch = list(rc.channels) if rc else []
 check(len(ch) >= 10 and ch[0] > 0, 'RC receiver seen' if len(ch) >= 10 else 'no RC channels (transmitter off?)')

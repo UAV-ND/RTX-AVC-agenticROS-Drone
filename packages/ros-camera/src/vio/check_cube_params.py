@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """Compare the Cube's live parameters with cube_gps_denied.parm, the GPS-denied settings file (READ-ONLY: never writes parameters).
 
-  ~/mav_venv/bin/python check_cube_params.py                       # live Cube over USB vs known-good
-  ~/mav_venv/bin/python check_cube_params.py --live-file dump.parm # an existing dump instead
+  ~/mav_venv/bin/python check_cube_params.py                       # live Cube over TELEM2 vs known-good
+  ~/mav_venv/bin/python check_cube_params.py --live-file dump.parm # an existing dump (e.g. Mission Planner export)
 
-Nothing else may hold the Cube's USB port (stop MAVROS / MAVProxy first). Sends only
+Nothing else may hold the Cube link port /dev/ttyPixhawk (sudo systemctl stop uav-mission, close MAVProxy). Sends only
 PARAM_REQUEST_LIST, so (unlike MAVProxy) it does not change stream rates.
 Exit code 0 = all CRITICAL parameters match, 1 = mismatch (fix before flying), 2 = no data.
 """
@@ -16,14 +16,16 @@ import time
 HERE = os.path.dirname(os.path.abspath(__file__))
 # The GPS-denied settings file (no calibration values). The full 2026-11-09 backup is kept for reference.
 KNOWN = os.path.join(HERE, 'cube_gps_denied.parm')
-PORT = '/dev/serial/by-id/usb-Hex_ProfiCNC_CubeOrange_440045001451303437363830-if00'
+PORT = '/dev/ttyPixhawk'   # TELEM2 via the FTDI adapter, 921600, RTS/CTS (Cube BRD_SER2_RTSCTS 1)
+BAUD = 921600
 # Parameters that break GPS-denied flight if wrong (the five that silently reverted on 2026-11-09 first).
 CRITICAL = ['VISO_TYPE', 'EK3_SRC1_VELXY', 'EK3_SRC2_POSXY', 'EK3_SRC2_VELXY', 'EK3_SRC2_YAW',
             'VISO_ORIENT', 'VISO_POS_X', 'VISO_POS_Y', 'VISO_POS_Z', 'VISO_DELAY_MS',
             'EK3_SRC1_POSXY', 'EK3_SRC1_POSZ', 'EK3_SRC1_VELZ', 'EK3_SRC1_YAW',
             'EK3_SRC2_POSZ', 'EK3_SRC2_VELZ', 'EK3_SRC_OPTIONS', 'EK3_RNG_USE_HGT', 'RNGFND1_TYPE',
             'RNGFND1_MIN_CM', 'FLOW_TYPE', 'GPS1_TYPE', 'AHRS_EKF_TYPE', 'RC10_OPTION', 'RTL_ALT']
-STREAMS = ['SR0_POSITION', 'SR0_EXTRA1', 'SR0_EXT_STAT', 'SR0_RC_CHAN', 'SR0_EXTRA3', 'SR0_EXTRA2']
+# Stream rates on TELEM2 (SERIAL2), the port MAVROS uses.
+STREAMS = ['SR2_POSITION', 'SR2_EXTRA1', 'SR2_EXT_STAT', 'SR2_RC_CHAN', 'SR2_EXTRA3', 'SR2_EXTRA2']
 
 
 def load(path):
@@ -36,9 +38,10 @@ def load(path):
     return out
 
 
-def read_live(port):
+def read_live(port, baud, rtscts):
     from pymavlink import mavutil
-    m = mavutil.mavlink_connection(port, baud=115200, source_system=254, autoreconnect=False)
+    m = mavutil.mavlink_connection(port, baud=baud, source_system=254, autoreconnect=False)
+    m.set_rtscts(rtscts)   # mavlink_connection() silently ignores an rtscts= keyword
     if not m.wait_heartbeat(timeout=15):
         return {}
     m.mav.param_request_list_send(m.target_system, m.target_component)
@@ -57,11 +60,13 @@ def read_live(port):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--port', default=PORT)
+    ap.add_argument('--baud', type=int, default=BAUD)
+    ap.add_argument('--no-rtscts', action='store_true', help='hardware flow control off (only if BRD_SER2_RTSCTS 0)')
     ap.add_argument('--known', default=KNOWN)
     ap.add_argument('--live-file', help='compare this dump instead of reading the Cube')
     a = ap.parse_args()
     known = load(a.known)
-    live = load(a.live_file) if a.live_file else read_live(a.port)
+    live = load(a.live_file) if a.live_file else read_live(a.port, a.baud, not a.no_rtscts)
     if not live:
         print('No parameters received (Cube connected? port free?)')
         return 2
@@ -72,7 +77,7 @@ def main():
         print(f'  {flag} {k:16s} live {live.get(k, "missing")!s:>8}  known-good {known[k]:g}')
     for k in STREAMS:
         if k in live and abs(live[k] - known[k]) > 1e-6:
-            print(f'  note {k} live {live[k]:g} vs saved {known[k]:g} (MAVProxy sets 4 Hz in RAM; power-cycle to restore)')
+            print(f'  note {k} live {live[k]:g} vs saved {known[k]:g} (MAVProxy requests 4 Hz in RAM; power-cycle to restore)')
     other = sorted(k for k in known if k in live and k not in CRITICAL + STREAMS and not k.startswith('STAT_')
                    and abs(live[k] - known[k]) > 1e-4)   # STAT_*: runtime/boot counters, always change
     if other:

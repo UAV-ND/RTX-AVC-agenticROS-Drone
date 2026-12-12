@@ -8,7 +8,7 @@ It is written for teammates **and for their AI coding agents**: point your agent
 (`wiki/README.md`) before it works on the drone code. Last updated **2026-11-22**.
 
 > **Agents: read [Rules for agents](#rules-for-agents-and-humans) first.** Then read the page for your
-> task. The rest of this repository (`packages/`, `docs/`, `CLAUDE.md`, `AGENTS.md`) is mostly the upstream
+> task, and [13 Competition](13-competition.md) for what the competition requires. The rest of this repository (`packages/`, `docs/`, `CLAUDE.md`, `AGENTS.md`) is mostly the upstream
 > **Corebrum Synapse** project for ground robots; the drone work is listed in [Repository map](02-repo-map.md).
 
 ## Where things stand (2026-11-22)
@@ -41,6 +41,7 @@ It is written for teammates **and for their AI coding agents**: point your agent
 | [10 Development process](10-development-process.md) | change code: branches, tests, PRs, how to update this wiki |
 | [11 Changelog](11-changelog.md) | want to know what changed recently |
 | [12 Open items and known issues](12-open-items.md) | look for work, or hit something odd |
+| [13 Competition](13-competition.md) | need to know what the competition requires: tasks, scoring, NFC, Leader's Intent, rules that constrain code |
 
 ## Rules for agents (and humans)
 

@@ -12,6 +12,13 @@ if [ -z "$UAV_MISSION_PARAMS" ] && [ -s /home/uav-nd-orin/.uav_mission ]; then
 fi
 export UAV_MISSION_PARAMS=${UAV_MISSION_PARAMS:-$UAV_WS/src/uav_mission/config/square_3m_vio.yaml}
 export UAV_RC_CHANNEL=${UAV_RC_CHANNEL:-6}
+# Cube link: TELEM2 -> FTDI FT232 -> Orin USB, udev symlink /dev/ttyPixhawk (/etc/udev/rules.d/99-pixhawk.rules).
+# Cube side: SERIAL2_PROTOCOL 2, SERIAL2_BAUD 921, BRD_SER2_RTSCTS 1. Override any of these per run.
+export UAV_FC_DEV=${UAV_FC_DEV:-/dev/ttyPixhawk}
+export UAV_FC_BAUD=${UAV_FC_BAUD:-921600}
+export UAV_FC_HWFC=${UAV_FC_HWFC:-true}                 # RTS/CTS on the Orin side (must match BRD_SER2_RTSCTS)
+[ "$UAV_FC_HWFC" = true ] && _scheme=serial-hwfc || _scheme=serial
+export UAV_FCU_URL=${UAV_FCU_URL:-$_scheme://$UAV_FC_DEV:$UAV_FC_BAUD}
 export UAV_CUVSLAM_MODE=${UAV_CUVSLAM_MODE:-1}          # 1 stereo-inertial, 0 stereo only
 export UAV_LOG_ROOT=${UAV_LOG_ROOT:-/home/uav-nd-orin/flight_logs}
 export HOME=/home/uav-nd-orin
