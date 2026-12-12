@@ -4,6 +4,16 @@
 
 Update this list when something is done or found. Dates are when it was raised.
 
+## Must fix before flight (code audit 2026-12-12)
+
+From the [2026-12-12 code audit](audits/2026-12-12/00-MASTER-SUMMARY.md). Each needs a regression test, SITL and a bench run before the next flight.
+
+| Item | Notes |
+|---|---|
+| **FC link loss ends in a hovering drone** | FAILSAFE sends LAND while the link is down, so the Cube never gets it. When the link returns the Cube is in GUIDED, `LAND` allows only mode LAND (`ALLOWED_MODES`, `mission_core.py`), so the pilot-override rule moves to PILOT (terminal) and LAND is never resent. The existing test's 5 s outage is just under the threshold. [Audit 01](audits/2026-12-12/01-flight-control-audit.md) |
+| **No Cube backstop if the Jetson stops** | Live params 2026-12-12: `FS_GCS_ENABLE` 0, `BATT_LOW_VOLT` 10.5 (3S value on 6S), `BATT_CRT_VOLT` / `BATT_FS_CRT_ACT` 0, `FENCE_ENABLE` 0. Team decision on values; humans set them in Mission Planner (rule 1). [Audit 01](audits/2026-12-12/01-flight-control-audit.md), [02](audits/2026-12-12/02-vio-boot-audit.md) |
+| **VIO gap gate lets big jumps through** | Allowed step is `max_speed * dt + step_margin` (`vio_bridge_core.py`), so after a 5 s cuVSLAM dropout ~35 m passes; the audit's probe sent an 8.2 m + 90° jump to the EKF with zero jumps counted. [Audit 02](audits/2026-12-12/02-vio-boot-audit.md) |
+
 ## Next up
 
 | Item | Notes |
