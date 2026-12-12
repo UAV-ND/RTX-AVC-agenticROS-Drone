@@ -133,7 +133,7 @@ Overall hardware and data flow: [01 System overview](01-system-overview.md).
 
 | Role | Part | Interface / notes |
 |---|---|---|
-| Flight controller | **Cube Orange, ArduCopter V4.6.3** (checked in Mission Planner 2026-12-12) | GCS is **Mission Planner**. ⚠️ **Autopilot choice reopened:** stay on ArduPilot or flash PX4 is not decided. Until it is, mark autopilot-specific code/config `TODO(verify)` and keep the FC interface at the MAVLink level where possible |
+| Flight controller | **Cube Orange, ArduCopter V4.6.3** (checked in Mission Planner 2026-12-12) | GCS is **Mission Planner**. **Autopilot: ArduPilot** (team decision 2026-11-07, confirmed 2026-12-12; PX4 is not used). Companion side talks to it through MAVROS |
 | Cube ↔ Jetson link | **TELEM2 → FTDI FT232 USB-serial (USB ID `0403:6001`) → Jetson USB** | `/dev/ttyPixhawk` (udev symlink, `/etc/udev/rules.d/99-pixhawk.rules`), FTDI `latency_timer` = 1 ms. **921600 baud, RTS/CTS hardware flow control on at both ends.** Cube: `SERIAL2_PROTOCOL=2`, `SERIAL2_BAUD=921`, `BRD_SER2_RTSCTS=1`. MAVROS `fcu_url = serial-hwfc:///dev/ttyPixhawk:921600`; pymavlink: open `/dev/ttyPixhawk` at 921600 with `rtscts` enabled. Config default: `/dev/ttyPixhawk`, 921600, hwfc = true, all configurable. The Cube's micro-USB is no longer connected. **Verified 2026-12-12: 0 % sequence loss on sysid 1 / compid 1 (autopilot).** MAVProxy's "link" loss % is inflated by a sparse sysid 1 / compid 0 sender (probably the ADS-B carrier), so **any loss check in our code must count per (sysid, compid)**. `SR2_*` stream rates 10/10/5 confirmed after a power-cycle (2026-12-12). TODO(verify): MAVROS reconnects after a Cube reboot over TELEM2 |
 | Companion computer | **Jetson Orin Nano** (25 W mode) | Runs perception, planning, mission manager, LLM. Python 3.12; system pip is blocked (PEP 668), so install into a venv or with pipx (existing venvs: `~/mav_venv` pymavlink/SITL, `~/yolo_venv` die detector; `~/venvs/uav` for new tools), **never** `--break-system-packages`. ModemManager is removed |
 | Neuromorphic AI | **BrainChip Akida** (required) | ⚠️ Form factor and host not confirmed (M.2/PCIe on the Jetson vs Raspberry Pi eval kit); bought through the mentor. Models go through BrainChip's MetaTF toolchain (quantize → convert to Akida). ⚠️ Which task runs on it is not decided; die color/object detection is the obvious candidate. Keep the inference backend swappable (Akida / TensorRT) |
@@ -147,7 +147,7 @@ Overall hardware and data flow: [01 System overview](01-system-overview.md).
 | RC | **FrSky X8R** | Kill switch and manual override |
 | Motors / power | X4110S KV400, 15" props, 6S 6000 mAh | Heavier than in November: learned `MOT_THST_HOVER` 0.43 (2026-12-12; was ~16 % on 2026-11-13). Hover current TODO(verify) from a log. Flight time is short, so minimize hover time. The die (~400 g) below center changes the hover throttle after the grasp |
 
-**Navigation approach (current, ArduPilot; ⚠️ holds only if we stay on ArduPilot, see the autopilot row above):** ArduPilot **EKF3 with switchable source sets**, never fused at the same time ([01](01-system-overview.md#navigation-two-switchable-sources)). GPS is off.
+**Navigation approach (ArduPilot):** ArduPilot **EKF3 with switchable source sets**, never fused at the same time ([01](01-system-overview.md#navigation-two-switchable-sources)). GPS is off.
 
 - Set 1: ARK Flow (optical flow + rangefinder). Works with no Orin in the loop; the fallback.
 - Set 2: D435i + cuVSLAM VIO as external nav, sent by the Jetson through MAVROS. What autonomous missions fly on.
@@ -211,8 +211,6 @@ Also tracked in [12 Open items](12-open-items.md).
 - [ ] On-device STT and LLM choice; leader↔drone comms path (RFD900x vs own Wi-Fi link)
 - [ ] Claw servo control path; force limit; grasp-verification method
 - [ ] Cube Orange final position (IMU offsets)
-- [ ] **Autopilot firmware: ArduPilot vs PX4** (Cube runs ArduCopter V4.6.3 today; reopened 2026-12-12). ArduPilot: GUIDED, EKF3 (`EK3_SRC*`, `FLOW_*`, `RNGFND*`, `INS_POS*_*`; verify names in 4.6.3), ArduPilot SITL; ARK Flow on DroneCAN works on 4.6.3 (`FLOW_TYPE` 6, flown since 2026-11-13). PX4, all TODO(verify): OFFBOARD, `EKF2_*`, PX4 SITL, `MAV_1_*` / `SER_TEL2_*`
-- [ ] FC middleware, follows from the autopilot: MAVROS / pymavlink / MAVSDK / ArduPilot DDS (ArduPilot) vs uXRCE-DDS (PX4 only, TODO(verify))
 - [ ] Field-orientation convention for compass/quadrant intents
 - [ ] Which RC switch is the competition kill switch (must land safely within 10 s; SF disarm drops the drone)
 - [ ] Behavior for "remain undetected" and for a target change during the read or grasp

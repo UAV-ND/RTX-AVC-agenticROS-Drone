@@ -37,7 +37,8 @@ Update this list when something is done or found. Dates are when it was raised.
 | 2026-12-12 | Competition: field-orientation convention for compass/quadrant intents ("north" on the day) |
 | 2026-12-12 | Competition: behavior for "remain undetected" abort and for a target change during the NFC read or grasp |
 | 2026-12-12 | Competition: which RC switch is the kill switch; the rules' test needs a safe landing within 10 s, and SF (ch5) disarm drops the drone |
-| 2026-12-12 | **Autopilot choice reopened: ArduPilot (current, V4.6.3) vs PX4**, not decided ([13 §6](13-competition.md#6-hardware-the-code-talks-to)). Cube↔Jetson link is now TELEM2 → FTDI FT232 → `/dev/ttyPixhawk` @ 921600 with HW flow control (Cube micro-USB disconnected; 0 % loss on the autopilot, 2026-12-12); code and `cube_gps_denied.parm` moved to TELEM2 (`serial-hwfc`, `SR2_*`). Not yet run on the Orin; MAVROS reconnect after a Cube reboot over TELEM2 untested |
+| 2026-12-12 | `mvp/uav_simplified_software_architecture_v2.svg` / `v3.svg` show PX4 + uXRCE-DDS + QGroundControl; the drone runs ArduPilot + MAVROS + Mission Planner. Redraw or mark them outdated |
+| 2026-12-12 | Cube↔Jetson link is now TELEM2 → FTDI FT232 → `/dev/ttyPixhawk` @ 921600 with HW flow control (Cube micro-USB disconnected; 0 % loss on the autopilot, 2026-12-12); code and `cube_gps_denied.parm` moved to TELEM2 (`serial-hwfc`, `SR2_*`). Not yet run on the Orin; MAVROS reconnect after a Cube reboot over TELEM2 untested |
 | 2026-11-08 | Orin has no RTC battery: clock reads 1969 without network |
 | — | `packages/ros-camera/src/vio/CLAUDE.md` describes the OpenVINS era and is partly outdated; the wiki is current |
 | — | Root `CLAUDE.md` / `AGENTS.md` describe upstream Synapse (ground robot), not the drone |
