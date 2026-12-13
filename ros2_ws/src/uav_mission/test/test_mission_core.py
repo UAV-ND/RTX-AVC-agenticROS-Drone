@@ -1,6 +1,8 @@
 """Mission state machine tests against a crude ArduCopter + downward-camera stand-in (no ROS)."""
 import math
 
+import pytest
+
 from uav_mission.mission_core import (ABORTED, CENTER, DONE, FAILSAFE, HOVER, IDLE, LAND, PATH, PILOT,
                                       PREFLIGHT, RTL, SWEEP, TAKEOFF, TRANSIT, Cmd, CommandGate, Inputs,
                                       Mission, Params)
@@ -313,17 +315,39 @@ def test_vio_loss_on_set1_is_ignored():
     assert FAILSAFE not in states and states[-1] == DONE
 
 
-def test_link_loss_failsafe_then_land_when_link_returns():
+@pytest.mark.parametrize('outage_s', [5.0, 8.0, 30.0])
+def test_link_loss_failsafe_then_land_when_link_returns(outage_s):
+    # outages longer than failsafe_hold_s + mode_grace_s used to end in PILOT with LAND never delivered (#24)
     m, fc = started(die=None)
     lost = {}
 
     def link(m, fc):
         if m.state == SWEEP and 't' not in lost:
             lost['t'], fc.link_ok = fc.t, False
-        if 't' in lost and fc.t - lost['t'] > 5.0:
+        if 't' in lost and fc.t - lost['t'] > outage_s:
             fc.link_ok = True
     states = run(m, fc, 200, hook=link)
     assert states[-3:] == [FAILSAFE, LAND, DONE]
+    assert PILOT not in states
+
+
+def test_pilot_override_after_link_returns_is_still_detected():
+    m, fc = started(die=None)
+    lost = {}
+
+    def hook(m, fc):
+        if m.state == SWEEP and 't' not in lost:
+            lost['t'], fc.link_ok = fc.t, False
+        if 't' in lost and fc.t - lost['t'] > 8.0:
+            fc.link_ok = True
+            if m.state == LAND and fc.mode == 'LAND':
+                lost.setdefault('landed', fc.t)
+        # pilot flips the mode switch half a second after LAND took effect, and holds it there
+        if 'landed' in lost and fc.t - lost['landed'] > 0.5:
+            fc.mode = 'LOITER'
+    states = run(m, fc, 200, hook=hook)
+    assert 'landed' in lost, 'mission never got LAND to the Cube after the link returned'
+    assert states[-2:] == [LAND, PILOT]
 
 
 def test_vio_loss_during_rtl_lands():
