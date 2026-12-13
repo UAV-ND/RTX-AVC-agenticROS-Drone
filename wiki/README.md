@@ -41,6 +41,7 @@ It is written for teammates **and for their AI coding agents**: point your agent
 | [10 Development process](10-development-process.md) | change code: branches, tests, PRs, how to update this wiki |
 | [11 Changelog](11-changelog.md) | want to know what changed recently |
 | [12 Open items and known issues](12-open-items.md) | look for work, or hit something odd |
+| [Code audit 2026-12-12](audits/2026-12-12/00-MASTER-SUMMARY.md) | change flight, VIO, perception, boot or mission code: check the matching audit (01–07) for known bugs first; it is a snapshot, so re-check against current code |
 
 ## Rules for agents (and humans)
 
