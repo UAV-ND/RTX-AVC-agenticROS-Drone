@@ -173,6 +173,7 @@ class Mission:
     hold: Optional[tuple] = None      # (x, y, z, yaw) for FAILSAFE / HOVER
     home: Optional[tuple] = None      # (x, y) at arming
     t_stable: Optional[float] = None
+    t_link_down: Optional[float] = None    # last tick the FC link was down
     abort_requested: bool = False
     follower: Optional[PathFollower] = None
     sweep_resume: Optional[tuple] = None   # (carrot, remaining points) when CENTER interrupted SWEEP
@@ -249,7 +250,11 @@ class Mission:
         if i.link_ok and not i.armed and s in GUIDED_FLIGHT | {FAILSAFE}:
             self._go(ABORTED, i.now, 'disarmed in flight state (pilot disarm or crash detect)')
             return
-        if i.link_ok and i.now - self.t_state > p.mode_grace_s and i.mode not in ALLOWED_MODES[s]:
+        if not i.link_ok:
+            self.t_link_down = i.now
+        # grace counts from the last link-down tick too: mode commands sent while the link was down never arrived
+        t_cmd = max(self.t_state, self.t_link_down or self.t_state)
+        if i.link_ok and i.now - t_cmd > p.mode_grace_s and i.mode not in ALLOWED_MODES[s]:
             self._go(PILOT, i.now, f'pilot override: mode {i.mode} in {s}')
             return
         vio_lost = i.source_set == VIO_SOURCE_SET and not i.vio_ok

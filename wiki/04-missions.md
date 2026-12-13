@@ -83,7 +83,7 @@ In table form, any time in the air:
 | SD (ch6) back up | **abort**: LAND where it is |
 | Pilot moves the flight-mode switch | **PILOT**: the mission stops commanding immediately |
 | VIO lost > `vio_timeout_s` while on set 2 | **FAILSAFE**: switch EKF to set 1 (ARK Flow), hold `failsafe_hold_s`, land |
-| FC link lost | hold, land |
+| FC link lost | **FAILSAFE**: hold, land. Commands sent while the link is down never reach the Cube, so LAND is re-sent once the link is back; the pilot-override check waits `mode_grace_s` after the link returns before treating GUIDED as an override |
 | Battery < `rtl_battery` or flight time > `time_limit_s` | **RTL** (RTL_ALT is 3 m) |
 
 What happens when the pilot flips SD:

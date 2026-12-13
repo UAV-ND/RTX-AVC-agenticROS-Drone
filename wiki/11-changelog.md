@@ -8,6 +8,7 @@ Newest first. One line per change; PR numbers in brackets (merge dates in UTC). 
 
 | Date | Change |
 |---|---|
+| 2026-12-12 | FC link loss > ~6 s no longer ends the mission as PILOT with the Cube stuck in GUIDED: the mode-change grace counts from the link coming back, so the re-sent LAND reaches the Cube. Unit-tested (5/8/30 s outages; real pilot override after the link returns still detected); SITL and bench still to do. Refs #24. [#41] |
 | 2026-12-03 | MVP 2 die detector bench test: Arducam set by its fixed `/dev/v4l/by-id/` path in `sweep_center_vio.yaml`; Ultralytics + CUDA PyTorch in `~/yolo_venv`, YOLO 10 Hz on the GPU next to cuVSLAM (29 Hz). [#20] |
 | 2026-12-03 | **MVP 2, sweep and center** (`sweep_center_vio.yaml`): sweep a 7 × 7 m area centred on the takeoff spot, centre on the `target` die, hover 30 s over it, RTL. `center_end: hover_rtl` / `center_hover_s` in the mission; new `die_detector` node (Arducam + YOLO `dice_v3` → `/uav/die/target`, tilt-corrected, `/uav/die/status`, debug video), started by `start_mission.sh` for sweep missions, checked by `check_mission.sh`; Ultralytics in its own venv `~/yolo_venv`. Unit- and SITL-tested; detector not yet run on the Arducam. [#19] |
 | 2026-12-03 | PR #9 (`dice-tracking-sim`) closed unmerged: its dice work was already on `main` via #6; its only remaining change was #15's revert of the drone-height code. |
