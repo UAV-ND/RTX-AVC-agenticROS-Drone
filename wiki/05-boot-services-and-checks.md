@@ -43,6 +43,9 @@ Environment for all scripts: `uav_env.sh` (ROS domain, workspace, `UAV_MISSION_P
 
 ## Reaching the Orin
 
+Live die-camera video (sweep missions): open `http://<orin address>:8081/` in a browser, e.g.
+`http://192.168.55.1:8081/` over USB-C; see [04](04-missions.md#die-detector-die_detector-mvp-2).
+
 | Link | Command | Needs | Use it for |
 |---|---|---|---|
 | **Tailscale** | `ssh uav-nd-orin@uav-nd-orin` (or the Orin's `100.x.y.z` from `tailscale ip -4`) | internet on the Orin **and** the laptop; Tailscale app on the laptop, logged in to the tailnet the Orin is on (or the device shared with you) | everyday and remote access; fixed name wherever the Orin's Wi-Fi is |

@@ -137,6 +137,7 @@ Watch live: `ros2 topic echo /uav/mission/state --field data`.
 |---|---|---|
 | `config/square_3m_vio.yaml` | 1.5 m high, **3 m square** (forward, left, back, right), 0.3 m/s, carrot mode. Box 5 m radius / 2.5 m / 0.5 m/s. Battery ≥ 50% | **default; flown successfully** |
 | `config/sweep_center_vio.yaml` | **MVP 2, sweep and center**: 3 m high, sweeps a **7 × 7 m area centred on wherever it took off** (no field position needed) in 3 lanes 2.5 m apart at 0.5 m/s, centres on the `target` die, **hovers 30 s over it, then RTL** (lands at the takeoff spot). No die: RTL after the sweep. Box 7 m radius / 4 m / 0.7 m/s. Battery ≥ 60%. Starts the die detector | unit- and SITL-tested; detector needs Ultralytics + the Arducam |
+| `config/sweep_center_3m_vio.yaml` (name kept; the area is now 2 × 2 m) | **MVP 2, small grid**: same as above but flies at **1.75 m** over a **2 × 2 m area centred on the takeoff spot** (since 2026-12-11; was 3 × 3 m). Put the drone in the middle, the die anywhere inside, ~0.5 m clear of the legs. Two lanes 1 m apart (forward −0.5 → +0.5 m at left ∓0.5 m), so every spot passes near the middle of the image either way round the camera is mounted. Box 2.5 m radius / 4 m / 0.7 m/s; 180 s limit; ~1.5 min flight. Detector: YOLO 5 Hz, Arducam frames decoded 5/s (the camera itself sends 10). At 1.75 m the camera sees 3.0 × 1.9 m and the die is ~1.7× bigger than at 3 m. **RTL first climbs to RTL_ALT (3 m)**, then returns and lands | **flown 2026-12-11**: 1 full success out of 3 (see the flight log); centring sways ±0.25–0.5 m in 2 of 3 runs, tuning open |
 | `config/square_10m_fast_vio.yaml` | 3 m high, **10 m square**, corner by corner at the **Cube's default speed** (~3.8 m/s peak). Box 16 m radius / 4 m. Battery ≥ 60%, VIO timeout 1.0 s | simulator-tested; real flights step `path_speed` 1.0 → 2.0 → 0.0 |
 | `config/flight_test_vio.yaml` | older hover / square / sweep-and-return test profiles | superseded |
 | `config/mission.yaml` | defaults for every parameter, incl. the competition sweep | — |
@@ -170,6 +171,22 @@ YAML gotcha: floats must be written as floats (`0.0`, not `0`) or ROS rejects th
   from the die (PR #6 formula) as a cross-check, the last detection. `check_mission.sh` checks it.
 - Debug video `die_NN.avi` (annotated, while armed) in the mission's `run####_*_mission` folder;
   `/uav/die/*` are in the bag.
+- **Camera load** (2026-12-11): `capture_fps` (default 10) limits how many Arducam frames are decoded per
+  second; the camera still sends 30, but only every third is decoded (grab is cheap, MJPEG decode at
+  1920×1200 is not). Decoding all 30 cost cuVSLAM frames (29 → ~24 Hz, 0.3–0.6 s VIO pauses). The small
+  grid also runs YOLO at `rate_hz: 5`.
+- **Live video in a browser** (added 2026-12-11): the annotated frames, armed or
+  not, at **`http://uav-nd-orin:8081/`** over Tailscale or **`http://192.168.55.1:8081/`** over the USB-C
+  cable. Nothing to install on the laptop. Overlay: boxes (target green), image-centre cross, height, the
+  die's forward/left offset in metres, mission state (SWEEP / CENTER / HOVER) and ARMED. 640 px wide,
+  ~10 fps, ~20 KB a frame (~1.5 Mbit/s); frames are only encoded while someone watches. Read-only: the page
+  can't command anything. The page fetches **one newest frame at a time** (`/frame.jpg`) and retries by itself
+  if one doesn't come within 3 s, so it can't freeze behind a backlog (the first version streamed MJPEG and
+  froze until a page reload on 2026-12-11; `/stream` is kept for VLC). Settings in the `die_detector:` section: `stream_port` (8081, 0 = off),
+  `stream_bind` (0.0.0.0: every network the Orin is on, including campus Wi-Fi), `stream_width`,
+  `stream_quality`. `check_mission.sh` prints the address and how many are watching. In flight it needs the
+  Orin's network link (Tailscale over Wi-Fi), so expect it to drop at range; the recording is the backup.
+  Good for the props-off `image_top` check too.
 
 **Install Ultralytics (once, on the Orin, by a human).** It goes in its own venv so its NumPy 2 / OpenCV
 never replace the system ones ROS and the VIO tools use; the launch file adds the venv to the detector's
