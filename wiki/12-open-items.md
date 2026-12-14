@@ -35,7 +35,7 @@ Update this list when something is done or found. Dates are when it was raised.
 | 2026-12-11 | `FLOW_POS_X` / `FLOW_POS_Z` found at 0.1 m (were 0): who set them? Confirm the measured ARK Flow offset |
 | 2026-11-23 | cuVSLAM at 22 Hz (normal 26–30) with skipped frames (66 ms between frames) → 0.3–0.5 s bridge holds, 10 in ~30 min on the bench (camera itself 30 fps, 0 drops). Under the fast mission's 1.0 s VIO timeout, but watch it; check Orin load (`tegrastats`) and clocks |
 | 2026-11-17 | Orin in 25 W mode with dynamic clocks; `sudo jetson_clocks` pins them (1344 MHz, tried 2026-12-11; resets at reboot) |
-| 2026-11-18 | Bluetooth SSH written (`orin_setup/bluetooth_ssh/`), not installed or tested |
+| 2026-11-18 | Bluetooth SSH access point installed and running (`uav-bt-nap`, 169.254.77.1); no laptop paired or tested yet. Low priority now that Tailscale + USB-C work (2026-12-10) |
 | 2026-11-08 | Orin has no RTC battery: clock reads 1969 without network |
 | — | `packages/ros-camera/src/vio/CLAUDE.md` describes the OpenVINS era and is partly outdated; the wiki is current |
 | — | Root `CLAUDE.md` / `AGENTS.md` describe upstream Synapse (ground robot), not the drone |

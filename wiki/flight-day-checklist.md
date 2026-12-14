@@ -409,4 +409,4 @@ Cube log file number(s): ________   Recording folder(s) in ~/flight_logs (run###
 | Mission settings | `ros2_ws/src/uav_mission/config/square_3m_vio.yaml` (3 m, 1.5 m high, 0.3 m/s, VIO required); fast: `square_10m_fast_vio.yaml` (10 m, 3 m high, Cube default speed, about 3.8 m/s). Current choice: `bash select_mission.sh` |
 | Simulator test | `ros2_ws/src/uav_mission/sitl/README.md` (no drone needed) |
 | Cube unplugged / power-cycled | the mission service notices and restarts the link by itself within about 10 s. If `check_fclink.sh` fails after a replug: `sudo systemctl restart uav-mission` |
-| Reaching the Orin | USB-C cable: `ssh uav-nd-orin@192.168.55.1` (Windows laptop needs the fixed address 192.168.55.2 on that adapter); campus Wi-Fi: address from `hostname -I` |
+| Reaching the Orin | **USB-C data cable** (always works, no network needed): `ssh uav-nd-orin@192.168.55.1`, laptop adapter at 192.168.55.2; disconnect any VPN. **Tailscale** (needs internet on both): `ssh uav-nd-orin@uav-nd-orin`. Bluetooth: `ssh uav-nd-orin@169.254.77.1` after pairing. Details: wiki page 05 |

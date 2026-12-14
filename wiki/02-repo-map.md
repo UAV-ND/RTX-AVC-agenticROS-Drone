@@ -26,7 +26,7 @@ Synapse is only used to let an AI agent start/abort missions and read status.
 | `packages/object-detection/` | Dice detection (YOLO, 4 colours): `detect.py`, `train.py`, `MANUAL.md` |
 | `die_tracking/` | Teammates' die-tracking / height code (on `main` via PR #6). Standalone script (`track_dice.py`, its own MAVLink control); the mission uses only its model `models/dice_v3.pt` and height formula, through `die_detector` |
 | `mvp/` | MVP mission and architecture diagrams (v3 = ArduPilot version) |
-| `orin_setup/bluetooth_ssh/` | SSH over Bluetooth PAN (written, not yet installed) |
+| `orin_setup/bluetooth_ssh/` | SSH over Bluetooth PAN (installed on the Orin; pair a laptop with `bt_pair.py`) |
 | `wiki/` | This wiki |
 
 ## Outside the repo, on the Orin
