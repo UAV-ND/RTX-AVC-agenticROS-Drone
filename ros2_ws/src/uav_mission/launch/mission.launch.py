@@ -3,6 +3,9 @@
 #   ros2 launch uav_mission mission.launch.py fcu_url:=udp://:14550@     # ArduPilot SITL
 #   ros2 launch uav_mission mission.launch.py bridge:=true               # real Cube over USB + VIO
 #   ... fake_die:=true die_x:=4.0 die_y:=4.0                             # SITL: simulated die detector
+#   ... die_detector:=true                                                # real Arducam + YOLO (params file's die_detector:)
+#       Ultralytics comes from the venv in die_venv (default ~/yolo_venv), added to this node's path only,
+#       so its NumPy / OpenCV never replace the system ones the other ROS nodes use.
 #   ... rc_trigger:=true [rc_channel:=6]                                  # pilot starts it with an RC switch
 #
 # Then:  ros2 service call /uav/mission/start std_srvs/srv/Trigger
@@ -14,7 +17,7 @@ from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription
 from launch.conditions import IfCondition
-from launch.substitutions import LaunchConfiguration
+from launch.substitutions import EnvironmentVariable, LaunchConfiguration, PythonExpression
 from launch_ros.actions import Node
 
 
@@ -27,6 +30,9 @@ def generate_launch_description():
         DeclareLaunchArgument('bridge', default_value='false'),
         DeclareLaunchArgument('params', default_value=mission_cfg),
         DeclareLaunchArgument('fake_die', default_value='false'),
+        DeclareLaunchArgument('die_detector', default_value='false'),
+        DeclareLaunchArgument('die_record_dir', default_value=''),
+        DeclareLaunchArgument('die_venv', default_value=os.path.expanduser('~/yolo_venv')),
         DeclareLaunchArgument('rc_trigger', default_value='false'),
         DeclareLaunchArgument('rc_channel', default_value='6'),
         DeclareLaunchArgument('die_x', default_value='4.0'),
@@ -43,6 +49,14 @@ def generate_launch_description():
         Node(package='uav_mission', executable='rc_trigger', name='rc_trigger', output='screen',
              parameters=[{'channel': LaunchConfiguration('rc_channel')}],
              condition=IfCondition(LaunchConfiguration('rc_trigger'))),
+        Node(package='uav_mission', executable='die_detector', name='die_detector', output='screen',
+             parameters=[LaunchConfiguration('params'),
+                         {'record_dir': LaunchConfiguration('die_record_dir')}],
+             additional_env={'PYTHONPATH': PythonExpression([
+                 "':'.join(__import__('glob').glob('", LaunchConfiguration('die_venv'),
+                 "/lib/python3*/site-packages') + [p for p in ['", EnvironmentVariable('PYTHONPATH', default_value=''),
+                 "'] if p])"])},
+             condition=IfCondition(LaunchConfiguration('die_detector'))),
         Node(package='uav_mission', executable='fake_die', name='fake_die', output='screen',
              parameters=[{'die_x': LaunchConfiguration('die_x'), 'die_y': LaunchConfiguration('die_y'),
                           'hide_after_s': LaunchConfiguration('hide_after_s'),
