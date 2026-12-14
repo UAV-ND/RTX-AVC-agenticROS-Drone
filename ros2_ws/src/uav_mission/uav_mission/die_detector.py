@@ -140,6 +140,15 @@ class DieDetector(Node):
         self.imgsz = int(P('imgsz', 640).value)
         self.device = str(P('device', '').value)            # '' = GPU if there is one, else CPU
         self.source = str(P('camera', '0').value)           # /dev/videoN index, or a device / video path
+        if self.source.startswith('/dev/v4l/by-id/') and not os.path.exists(self.source):
+            # The Arducam's by-id name loses its serial number when it comes up at USB 2 speed
+            # (2026-12-11: a half-seated USB 3 plug). Fall back to any Arducam capture device.
+            import glob
+            found = sorted(glob.glob('/dev/v4l/by-id/usb-Arducam*-video-index0'))
+            if found:
+                self.get_logger().warn(f'camera {self.source} not found; using {found[0]} '
+                                       '(different name = USB 2 speed? re-seat the plug)')
+                self.source = found[0]
         self.req_size = (int(P('width', 1920).value), int(P('height', 1200).value))
         self.hfov = float(P('hfov_deg', 82.0).value)
         self.image_top = str(P('image_top', 'forward').value)

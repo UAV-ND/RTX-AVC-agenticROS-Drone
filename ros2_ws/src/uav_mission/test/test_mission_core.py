@@ -582,18 +582,18 @@ def test_sweep_center_3m_config_finds_die_anywhere_in_the_small_grid():
     cfg, p, lim = _load_cfg('sweep_center_3m_vio.yaml')
     assert p.profile == 'sweep' and p.center_end == 'hover_rtl' and p.require_vio
     assert p.takeoff_alt == 1.75
-    # 3 m x 3 m area centred on takeoff (-1.5..1.5 both ways); the drone's lanes stay inside it
-    assert -1.5 < p.area_x_min < p.area_x_max < 1.5 and -1.5 < p.area_y_min < p.area_y_max < 1.5
+    E = 1.0                                                # 2 m x 2 m area centred on takeoff (-E..E both ways)
+    assert -E < p.area_x_min < p.area_x_max < E and -E < p.area_y_min < p.area_y_max < E
     # every spot of the area comes within the camera's narrow half-footprint at 3 m, both mountings
     half = p.takeoff_alt * math.tan(math.radians(57.0 / 2))
-    assert p.area_y_min - half <= -1.5 and p.area_y_max + half >= 1.5 and p.lane_spacing < 2 * half
-    assert p.area_x_min - half <= -1.5 and p.area_x_max + half >= 1.5
-    assert math.hypot(1.5, 1.5) + 1.0 <= lim.max_radius
+    assert p.area_y_min - half <= -E and p.area_y_max + half >= E and p.lane_spacing < 2 * half
+    assert p.area_x_min - half <= -E and p.area_x_max + half >= E
+    assert math.hypot(E, E) + 1.0 <= lim.max_radius
     assert p.takeoff_alt + p.alt_tol <= lim.max_alt
     assert max(p.sweep_speed, p.transit_speed) <= lim.max_speed
     c, s = math.cos(0.3), math.sin(0.3)                    # FakeCopter yaw
     # corners, edges and near the takeoff spot (takeoff frame: forward, left)
-    for f, l in [(1.4, 1.4), (-1.4, -1.4), (1.4, -1.4), (-1.4, 1.4), (0.0, 1.4), (1.4, 0.0), (0.6, -0.5)]:
+    for f, l in [(0.9, 0.9), (-0.9, -0.9), (0.9, -0.9), (-0.9, 0.9), (0.0, 0.9), (0.9, 0.0), (0.4, -0.3)]:
         m, fc = Mission(p=p), FakeCopter(die=(c * f - s * l, s * f + c * l))
         fc.source_set = 2
         ok, msg = m.start(fc.inputs())

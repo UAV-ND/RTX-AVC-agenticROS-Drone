@@ -1,4 +1,4 @@
-# UAV-ND MVP 2, small grid: take off to 1.75 m from the CENTER of a 3 m x 3 m area, sweep it looking for the die,
+# UAV-ND MVP 2, small grid (NOW 2 m x 2 m, 2026-12-11; the file name still says 3m): take off to 1.75 m from the CENTER of a 3 m x 3 m area, sweep it looking for the die,
 # center over it, hover 30 s, then RTL (the Cube climbs to RTL_ALT 3 m, flies back to the takeoff spot and
 # lands there).
 # Same mission as sweep_center_vio.yaml (7 m x 7 m), only the search area is smaller.
@@ -30,11 +30,11 @@ uav_mission:
 
     # search area, TAKEOFF FRAME (x forward, y left), where the DRONE flies (the 3 m x 3 m area is
     # -1.5..+1.5 both ways; lanes inset so the die passes near the middle of the image)
-    area_x_min: -1.0
-    area_x_max: 1.0
-    area_y_min: -0.75
-    area_y_max: 0.75
-    lane_spacing: 1.5         # m: two lanes, at left -0.75 and +0.75
+    area_x_min: -0.5
+    area_x_max: 0.5
+    area_y_min: -0.5
+    area_y_max: 0.5
+    lane_spacing: 1.0         # m: two lanes, at left -0.5 and +0.5 (2 m x 2 m area, 2026-12-11)
     transit_speed: 0.5        # m/s
     sweep_speed: 0.5          # m/s; the die stays in view ~4 s per pass at 1.75 m
     max_lead: 1.0
@@ -69,7 +69,7 @@ uav_mission:
     # safety box around the takeoff point (uav_gnc clamps every command to it)
     max_alt: 4.0              # m (RTL_ALT on the Cube is 3 m)
     min_alt: 0.5
-    max_radius: 3.5           # corners of the search area are 2.1 m away; margin for centering
+    max_radius: 2.5           # corners of the 2 m x 2 m area are 1.4 m away; margin for centering
     max_speed: 0.7            # m/s; centering at 0.5 m/s per axis is 0.7 m/s diagonally
     max_vz: 0.5
 
@@ -92,4 +92,4 @@ die_detector:
     image_top: forward        # forward | left | back | right
     min_height: 0.5           # m; no detections published below this
     rate_hz: 5.0              # 5 Hz (2026-12-11): at 10 Hz YOLO slowed cuVSLAM to ~24 Hz with 0.3-0.6 s VIO pauses
-    capture_fps: 10.0         # Arducam frames decoded per second (2026-12-11: 30 fps decoding cost cuVSLAM frames)
+    capture_fps: 5.0          # Arducam frames decoded per second = YOLO rate (2026-12-11: decoding cost cuVSLAM frames)

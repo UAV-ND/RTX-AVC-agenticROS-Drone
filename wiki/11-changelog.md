@@ -8,6 +8,8 @@ Newest first. One line per change; PR numbers in brackets (merge dates in UTC). 
 
 | Date | Change |
 |---|---|
+| 2026-12-11 | Small grid search area 3 × 3 m → **2 × 2 m** (lanes 1 m apart, 2.5 m box; file name unchanged). Die detector falls back to any `/dev/v4l/by-id/usb-Arducam*` device when the configured one is missing (the Arducam loses its serial in the by-id name at USB 2). First real flights of the small grid logged: 1 full success in 3; centring sway and a hard landing after a takeover in test 3. |
+| 2026-12-11 | Small grid: Arducam frames **decoded** 10 → 5 per second (`capture_fps: 5.0`, same as the YOLO rate; the camera itself still sends 10) to free more CPU for cuVSLAM (still ~24 Hz with VIO pauses at 10). |
 | 2026-12-11 | Die detector: `capture_fps` (default 10) decodes at most 10 Arducam frames a second (grab all, decode every third) to stop starving cuVSLAM; live-video page polls one newest frame at a time and retries (the MJPEG page froze); status reports `camera_sent_fps`. Bench test of the small grid logged (LAND did not auto-disarm; SD abort arrived while already landing). |
 | 2026-12-11 | Small grid: die detector limited to 5 Hz (`rate_hz` 10 → 5) after YOLO at 10 Hz slowed cuVSLAM from 29 to ~24 Hz with 0.3–0.6 s VIO pauses on the bench. |
 | 2026-12-11 | MVP 2 small grid: `sweep_center_3m_vio.yaml` (1.75 m high, 3 × 3 m area centred on takeoff, 2 lanes 1.5 m apart, 3.5 m box), unit test with the die at corners/edges/centre, SITL run passed. Die detector: **live annotated video in a browser** (MJPEG on port 8081, mission state in the overlay, `stream_*` settings), readable overlay at 640 px, quiet exit on SIGTERM; `check_mission.sh` prints the video address. |
