@@ -31,7 +31,7 @@ The AVC is flown **indoors in a gym**, inside drone nets, **without GPS**. The d
 taped on the floor in a corner the judges choose, flies its mission (search the area, find and centre over
 coloured dice) and must return to land fully inside that square.
 
-## Where we are (2026-11)
+## Where we are (2026-12)
 
 | Milestone | Status |
 |---|---|
@@ -39,8 +39,9 @@ coloured dice) and must return to land fully inside that square.
 | VIO fused by the flight controller; LOITER on VIO outdoors | done 2026-11-17 / 18, held ~0.2 m |
 | **Autonomous 3 m square on VIO**, started by an RC switch | **flown: corners within 7 cm, landed 3 cm from takeoff** |
 | Fast autonomous 10 m square at 3 m (~3.8 m/s) | simulator and props-off bench test passed, first flight (1 m/s) next |
-| Competition mission (search, centre on die, return) | written and unit-tested, not flown yet |
-| Dice detection | trained YOLO models, integration in progress |
+| **Search and centre on a die** (2 × 2 m grid at 1.75 m, MVP 2) | **flown 2026-12-11: 1 full success in 3** (found, centred, 30 s hover, landed 5 cm from takeoff); centring sway still to tune |
+| Dice detection | YOLO `dice_v3` on the Orin's GPU inside the mission (5 Hz), live annotated video in a browser |
+| Full competition mission (larger field, return to the start square) | not flown yet |
 
 Details, numbers and logs: [wiki flight log](wiki/08-flight-log.md) and [changelog](wiki/11-changelog.md).
 

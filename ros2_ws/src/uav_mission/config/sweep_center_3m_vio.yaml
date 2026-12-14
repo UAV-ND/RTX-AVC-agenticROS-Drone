@@ -9,17 +9,16 @@
 # where it is). A flight-mode change on the transmitter always takes over from the mission.
 # Needs the die detector publishing /uav/die/target (in SITL: fake_die).
 #
-# SEARCH AREA: 3 m x 3 m CENTERED ON THE TAKEOFF SPOT: forward -1.5..+1.5 m, left -1.5..+1.5 m, along the
+# SEARCH AREA: 2 m x 2 m CENTERED ON THE TAKEOFF SPOT: forward -1.0..+1.0 m, left -1.0..+1.0 m, along the
 # heading at arming. Put the drone in the middle, the die anywhere inside (keep it ~0.5 m clear of the
-# drone's legs).
-# HEIGHT 1.75 m (user, 2026-12-11): the Arducam (82 deg x 57 deg) sees 3.0 m x 1.9 m of ground, and the die
-# is ~1.7x bigger in the image than at 3 m. The two lanes 1.5 m apart still cover the whole area with the
-# narrow 1.9 m side across them (each lane sees 0.95 m either side), whichever way round the camera is
-# mounted, so every spot passes close to the middle of the image.
-# Lanes: forward -1.0 -> +1.0 m at left -0.75 m, then back at left +0.75 m (about 6 m of path in all).
+# drone's legs). Clear about 4 m x 4 m.
+# HEIGHT 1.75 m: the Arducam (82 deg x 57 deg) sees 3.0 m x 1.9 m of ground. Two lanes 1 m apart (forward
+# -0.5 -> +0.5 m at left -0.5 m, then back at left +0.5 m, about 3 m of path) bring every spot of the area
+# near the middle of the image, whichever way round the camera is mounted (the unit test checks it).
 #
-# Timing at 0.5 m/s: takeoff ~6 s, transit ~3 s, sweep ~10 s, center ~10 s + 5 s, hover 30 s, RTL ~10 s:
-# about 1.5 min.
+# Detector load (2026-12-11): YOLO at 5 Hz, Arducam frames decoded 5 per second (the camera sends 10),
+# so cuVSLAM keeps ~29 Hz. Run `sudo jetson_clocks` after each power-on.
+# Flown 2026-12-11: 1 full success in 3; the centring PID still sways (wiki/12-open-items.md).
 uav_mission:
   ros__parameters:
     profile: sweep

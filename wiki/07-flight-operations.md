@@ -25,7 +25,7 @@ Pilot (final say), safety officer / spotter, Jetson operator (checks + live miss
 - Cube warm: in the cold the IMU heater blocks arming for ~2.5 min. Wait.
 - Drone on the marked spot, camera facing the first side of the pattern, **not moved since cuVSLAM started**.
 - ch10 MID, ch5 LOW, throttle low, ch6 up, **flight-mode switch on LOITER** (so taking over is a *change* of the switch).
-- Clear area: 3 m square → 3 × 3 m + 1.5 m margin; 10 m square → ~16 × 16 m, nothing taller than 2 m inside.
+- Clear area: 3 m square → 3 × 3 m + 1.5 m margin; small die grid (2 × 2 m) → ~4 × 4 m; 10 m square → ~16 × 16 m, nothing taller than 2 m inside.
 - Jetson operator runs `ros2 topic echo /uav/mission/state --field data`.
 
 ## During

@@ -8,6 +8,7 @@ Newest first. One line per change; PR numbers in brackets (merge dates in UTC). 
 
 | Date | Change |
 |---|---|
+| 2026-12-13 | Docs coherence pass: small-grid mission file comments describe the 2 × 2 m area (they still said 3 × 3 m); root README status updated to December (die search flown); flight operations lists the small grid's clear area. [#44] |
 | 2026-12-11 | Small grid search area 3 × 3 m → **2 × 2 m** (lanes 1 m apart, 2.5 m box; file name unchanged). Die detector falls back to any `/dev/v4l/by-id/usb-Arducam*` device when the configured one is missing (the Arducam loses its serial in the by-id name at USB 2). First real flights of the small grid logged: 1 full success in 3; centring sway and a hard landing after a takeover in test 3. [#42] |
 | 2026-12-11 | Small grid: Arducam frames **decoded** 10 → 5 per second (`capture_fps: 5.0`, same as the YOLO rate; the camera itself still sends 10) to free more CPU for cuVSLAM (still ~24 Hz with VIO pauses at 10). [#42] |
 | 2026-12-11 | Die detector: `capture_fps` (default 10) decodes at most 10 Arducam frames a second (grab all, decode every third) to stop starving cuVSLAM; live-video page polls one newest frame at a time and retries (the MJPEG page froze); status reports `camera_sent_fps`. Bench test of the small grid logged (LAND did not auto-disarm; SD abort arrived while already landing). [#42] |
